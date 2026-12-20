@@ -53,7 +53,7 @@ body.is-host{overflow:hidden}
   <canvas id="cv"></canvas>
   <section id="menu" class="layer menu">
     <div class="mwrap">
-      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 21 · 10 carros</div>
+      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 22 · 10 carros</div>
       <p class="tag">Corridas, saltos e explosões para até 8 amigos</p>
       <ul id="mlist"></ul>
       <p class="small mhelp">↑ ↓ escolher · ← → mudar · Enter confirmar. Também dá com o telemóvel de quem entrou primeiro: ◀ ▶ escolhe, o botão do meio confirma.</p>
@@ -349,6 +349,18 @@ function runHost(){
        for (let k = 8; k >= 0; k--) o.push([500 + k*260, 1500 - (k % 2 ? 210 : 0), k % 4 ? 0 : 14, 1]);
        o.push([280, 1450, 0, 1], [230, 900, 24, 1], [430, 800, 30, 1], [280, 380, 0, 1]);
        return o; })()},
+    // Baixa: quarteirões, só curvas de 90 graus entre prédios altos
+    {name:'Baixa', theme:'city', world:true, corners:85, water:[],
+     pts:[[300,300,0,1],[1300,300,0,1],[1300,700,0,1],[1900,700,0,1],[1900,300,0,1],[2900,300,0,1],[2900,900,0,1],[2400,900,0,1],[2400,1500,0,1],[1700,1500,0,1],[1700,1100,0,1],[1100,1100,0,1],[1100,1500,0,1],[300,1500,0,1]]},
+    // Colina da Água: lagos, pontes e uma colina sem proteções — quem sai, cai
+    {name:'Colina da Água', theme:'water', world:true, open:[[.3,.44],[.6,.7]], water:[[1150,1170,230,130],[2450,1230,170,100],[700,300,260,110]],
+     pts:[[400,1450,0],[1200,1520,0],[1700,1420,10],[2100,1520,0],[2800,1450,0],[2950,1100,10],[2700,850,30],[2300,950,50],[2000,780,70],[2200,550,86],[2700,450,80],[2900,250,60],[2400,170,40],[1700,250,30],[1300,450,40],[1500,760,52],[1150,920,40],[800,840,30],[480,620,20],[250,900,10],[250,1250,0]]},
+    // Montanha da Morte: ganchos a subir em socalcos e uma descida a pique; as bermas não têm rails
+    {name:'Montanha da Morte', theme:'mount', world:true, corners:140, open:[[.1,.5],[.56,.86]], water:[],
+     pts:[[600,1560,0],[1800,1560,15],[2900,1560,30,1],[2900,1185,45,1],[1900,1185,60],[700,1185,72,1],[700,810,84,1],[1800,810,96],[2900,810,108,1],[2900,435,120,1],[1700,435,135],[350,435,140,1],[350,1560,0,1]]},
+    // Salto da Quinta: estrada de campo entre milheirais, com dois saltos de largura inteira
+    {name:'Salto da Quinta', theme:'farm', world:true, jumps:[.13, .56], water:[[1600,950,200,90]],
+     pts:[[400,400,0],[1300,350,0],[1800,450,10],[2300,350,0],[2850,500,0],[2950,900,0],[2700,1200,0],[2850,1500,0],[2200,1560,0],[1600,1400,0],[1000,1560,0],[450,1450,0],[300,1000,0],[550,750,0]]},
     {name:'Passeio Alegre', theme:'alegre', world:true, corners:130, water:[],
      pts:[[700,360,0,1],[1500,330,0],[2500,360,0,1],[2820,820,6,1],[2520,1330,0,1],[1950,1380,0],[1650,1300,0],[1350,1390,0],[700,1340,0,1],[430,850,4,1]]}
   ];
@@ -396,6 +408,7 @@ function runHost(){
     for (let k = 0; k < 2*N && ramps.length < 6; k++){ const i = k % N;
       run = curv[i] < .11 ? run + 1 : 0;
       if (run === 28){ const v = wrap(cum[(i - 16 + N) % N]); if (v > 380 && v < total - 260 && !near(ramps.map(r => r.s), v, 600)){ ramps.push({s:v, side:ramps.length % 2 ? 1 : -1}); run = 0; } } }
+    if (def.jumps) for (const f of def.jumps){ const v = wrap(f*total); for (let q = ramps.length - 1; q >= 0; q--){ const d = Math.abs(ramps[q].s - v); if (Math.min(d, total - d) < 500) ramps.splice(q, 1); } ramps.push({s:v, side:0}); }
     const rampS = ramps.map(r => r.s);
     // passagens estreitas
     const narrow = [];
@@ -432,10 +445,17 @@ function runHost(){
     const rows = [];
     for (const v of [...exits.map(e => wrap(e + 140)), ...rampS.map(r => wrap(r + 240))])
       if (!near(rows, v, 520) && !near(rampS, v, 110) && !near(obS, v, 140) && !near([0], v, 120)) rows.push(v);
-    for (let f = .1; rows.length < 4 && f < 1; f += .2){ const v = wrap(f*total); if (!near(rows, v, 400) && !near(rampS, v, 110) && !near(obS, v, 140)) rows.push(v); }
-    return {name:def.name, P, cum, total, ramps, rows, exitS:exits, hw, hgt, obst, narrow, bumps, water:def.water || []};
+    for (let f = .1; rows.length < 3 && f < 1; f += .3){ const v = wrap(f*total); if (!near(rows, v, 400) && !near(rampS, v, 110) && !near(obS, v, 140)) rows.push(v); }
+    if (rows.length > 3){
+      // três grupos bem espalhados pela volta
+      const pick = [], srt = [...rows].sort((x, y) => x - y);
+      for (let k = 0; k < 3; k++){ const tg = wrap(srt[0] + k*total/3); let best = null, bd = Infinity; for (const v of srt){ if (pick.includes(v)) continue; const d0 = Math.abs(v - tg), d = Math.min(d0, total - d0); if (d < bd){ bd = d; best = v; } } pick.push(best); }
+      rows.length = 0; rows.push(...pick);
+    }
+    const open = (def.open || []).map(([a, b]) => [a*total, b*total]);
+    return {name:def.name, P, cum, total, ramps, rows, exitS:exits, open, isOpen:v => open.some(([a, b]) => v >= a && v <= b), hw, hgt, obst, narrow, bumps, water:def.water || []};
   }
-  const built = TRACKS.map(t => Object.assign(buildTrack({name:t.name, water:t.water, pts:t.corners ? expandCorners(t.pts, t.corners) : t.world ? t.pts : t.pts.map(([x,y]) => [x*2, y*2])}), {theme:t.theme || 'circuit'}));
+  const built = TRACKS.map(t => Object.assign(buildTrack({name:t.name, water:t.water, open:t.open, jumps:t.jumps, pts:t.corners ? expandCorners(t.pts, t.corners) : t.world ? t.pts : t.pts.map(([x,y]) => [x*2, y*2])}), {theme:t.theme || 'circuit'}));
 
   function segEnd(tr, i){ return i < tr.P.length-1 ? tr.cum[i+1] : tr.total; }
   function nearest(tr, x, y, hint){
@@ -472,10 +492,10 @@ function runHost(){
   }
 
   const MODES = [
-    {name:'Taça Rápida', tracks:[0, 5, 3, 6], laps:2},
-    {name:'Taça Técnica', tracks:[5, 3, 6, 7, 2], laps:3},
-    {name:'Taça Guerra', tracks:[2, 7, 3, 1, 0], laps:3},
-    {name:'Super Taça', tracks:[0, 1, 5, 2, 6, 4], laps:3},
+    {name:'Taça Rápida', tracks:[7, 8, 10, 0], laps:2},
+    {name:'Taça Guerra', tracks:[9, 7, 5, 8, 10], laps:3},
+    {name:'Super Taça', tracks:[7, 8, 9, 10, 0, 6], laps:3},
+    {name:'Taça Técnica', tracks:[5, 3, 6, 11, 2], laps:3},
     {name:'Corrida única'}
   ];
   let mode = 0, cupI = 0, raceOrder = [], GFX = Math.max(0, Math.min(3, +(store.get('tc-gfx') ?? 1) || 0));
@@ -866,7 +886,7 @@ function runHost(){
   function layBoxes(tr){
     const out = [], T = tr.total, wrap = v => ((v % T) + T) % T;
     const near = (list, v, g) => list.some(q => { const d = Math.abs(q - v); return Math.min(d, T - d) < g; });
-    tr.rows.slice(0, 4).forEach((v, ri) => {
+    tr.rows.slice(0, 3).forEach((v, ri) => {
       let kind = ['diamond', 'line', 'zig', 'v', 'arc', 'diamond2'][ri % 6], list;
       const afterCurve = near((tr.exitS || []).map(e => wrap(e + 140)), v, 30);
       if (afterCurve) kind = ri % 2 ? 'arc' : 'diamond';
@@ -892,7 +912,7 @@ function runHost(){
     list.forEach((p, k) => {
       const row = Math.floor(k/3), back = 55 + row*50, s = s0 - back;
       const pt = pointAt(track, s), w = track.hw[pt.i], off = [-.55, 0, .55][k % 3]*w;
-      Object.assign(p, {x:pt.x - Math.sin(pt.a)*off, y:pt.y + Math.cos(pt.a)*off, h:pt.a, vx:0, vy:0, stun:0, boost:0, cola:0, carry:null, ovni:0, fly:0, slime:0, spinV:0,
+      Object.assign(p, {x:pt.x - Math.sin(pt.a)*off, y:pt.y + Math.cos(pt.a)*off, h:pt.a, vx:0, vy:0, stun:0, boost:0, cola:0, carry:null, ovni:0, fly:0, slime:0, spinV:0, falling:null, drop:0,
         weapon:null, fire:false, out:false, outAt:0, z:0, vz:0, gh:heightAt(track, pt.i, ((s % track.total) + track.total) % track.total), Y:null, vY:0, air:false, pitch:0, roll:0, pr:0, rr:0, prs:0, yr:0, wob:0, offT:0, sk:null,
         dist:dist0 - back, lastS:((s % track.total) + track.total) % track.total, idx:pt.i, finished:null});
     });
@@ -1149,6 +1169,11 @@ function runHost(){
     if (Math.random() < .5) parts.push({x:c.x + Math.cos(c.h)*4, y:c.y + Math.sin(c.h)*4, h:c.gh + 30, vx:(Math.random()-.5)*20, vy:(Math.random()-.5)*20, vh:40, life:1, max:1, c:'#dddddd', r:4, g:2, a:.5});
     if (u >= 1){ c.carry = null; c.fly = 0; c.vx = Math.cos(c.h)*200; c.vy = Math.sin(c.h)*200; c.offT = 0; }
   }
+  function fallTick(c, dt){
+    c.falling += dt; c.x += c.fallVx*dt*.8; c.y += c.fallVy*dt*.8;
+    c.drop = 420*c.falling*c.falling; c.pitch = Math.min(1, c.falling*1.4); c.roll = (c.roll || 0) + dt*1.2;
+    if (c.falling > .85){ c.falling = null; c.drop = 0; kill(c, ' caiu da pista!'); }
+  }
   function moveCar(c, dt, racing){
     const near = nearest(track, c.x, c.y, c.idx);
     let ds = near.s - c.lastS; const T = track.total, P = track.P, N = P.length;
@@ -1163,11 +1188,12 @@ function runHost(){
     // rampas de meia faixa: só salta quem passa pelo lado da rampa
     if (!c.air && ds > 0 && !(c.ovni > 0)) for (const r of track.ramps){
       if (((r.s - c.lastS + T) % T) <= ds){
-        const sp = Math.hypot(c.vx, c.vy), l = lat*r.side;
+        const sp = Math.hypot(c.vx, c.vy), l = r.side ? lat*r.side : Math.abs(lat) + 4;
         if (sp > 90 && l > -4 && l < hwv + 4){
           c.air = true; c.Y = ghNow + 1; c.vY = Math.min(250, sp*.85);
           c.pr = .9 + Math.random()*.3;                        // nariz para cima
-          c.rr = -r.side*(.7 + Math.random()*.4);              // rampa só de um lado: o carro inclina um pouco
+          c.rr = r.side ? -r.side*(.7 + Math.random()*.4) : (Math.random() - .5)*.3;
+          if (!r.side) c.vY = Math.min(300, sp*1.05);              // rampa só de um lado: o carro inclina um pouco
           c.yr = (Math.random() - .5)*.4;                      // e torce ligeiramente no ar
           beep(300, .25, 'triangle', .05);
         }
@@ -1253,7 +1279,10 @@ function runHost(){
       c.prs = (c.prs || 0) + (-70*((c.pitch || 0) - gp) - 7*(c.prs || 0))*dt; c.pitch = (c.pitch || 0) + c.prs*dt;
     }
     c.gh = gh2; c.z = Math.max(0, c.Y - gh2);
-    if (nw.d > rail){
+    if (track.isOpen(nw.s) && !c.air && !(c.ovni > 0) && !c.carry && nw.d > track.hw[nw.i] + 26 && racing){
+      c.falling = 0; c.fallVx = c.vx; c.fallVy = c.vy; beep(300, .5, 'sawtooth', .05); setTimeout(() => beep(150, .5, 'sawtooth', .05), 200);
+    }
+    else if (nw.d > rail){
       const nx = (c.x - nw.px)/nw.d, ny = (c.y - nw.py)/nw.d;
       c.x = nw.px + nx*rail; c.y = nw.py + ny*rail;
       const vn = c.vx*nx + c.vy*ny;
@@ -1294,7 +1323,7 @@ function runHost(){
     const RC = 13, OF = 10, E = .6;
     for (let i = 0; i < cars.length; i++) for (let j = i+1; j < cars.length; j++){
       const a = cars[i], b = cars[j];
-      if (a.carry || b.carry || a.ovni > 0 || b.ovni > 0) continue;
+      if (a.carry || b.carry || a.ovni > 0 || b.ovni > 0 || a.falling != null || b.falling != null) continue;
       if (Math.abs((a.gh || 0) + (a.z || 0) - (b.gh || 0) - (b.z || 0)) > 12) continue;
       if (Math.abs(a.x - b.x) > 60 || Math.abs(a.y - b.y) > 60) continue;
       const ca = [1, -1].map(k => [a.x + Math.cos(a.h)*OF*k, a.y + Math.sin(a.h)*OF*k]);
@@ -1337,7 +1366,7 @@ function runHost(){
     const cars = [...players.values()].filter(c => !c.out);
     if (phase === 'count' || phase === 'race' || phase === 'round'){
       if (racing) raceT += dt;
-      for (const c of cars){ if (c.carry) carryTick(c, dt); else moveCar(c, dt, racing); if (!c.carry) c.fly = c.ovni > 0 ? Math.min(70, (c.fly || 0) + 160*dt) : Math.max(0, (c.fly || 0) - 160*dt); }
+      for (const c of cars){ if (c.falling != null) fallTick(c, dt); else if (c.carry) carryTick(c, dt); else moveCar(c, dt, racing); if (!c.carry) c.fly = c.ovni > 0 ? Math.min(70, (c.fly || 0) + 160*dt) : Math.max(0, (c.fly || 0) - 160*dt); }
       collide(cars);
     }
     if (racing){
@@ -1423,7 +1452,7 @@ function runHost(){
     if (alive.length < 2) return;
     const v = R3.v, lead = ranking().find(c => !c.out);
     for (const c of alive){
-      if (c === lead || c.carry) continue;
+      if (c === lead || c.carry || c.falling != null) continue;
       v.set(c.x, c.gh || 0, c.y).project(R3.cam);
       const off = Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
       c.offT = off ? (c.offT || 0) + dt : 0;
@@ -1713,8 +1742,11 @@ function runHost(){
       if (foz){
         g.fillStyle = '#c9c2b1'; g.fillRect(0, 0, 128, 128);
         for (let y = 0; y < 128; y += 8) for (let x = (y/8)%2 ? 4 : 0; x < 128; x += 8){ const v = 185 + rnd()*30 | 0; g.fillStyle = `rgb(${v},${v-6},${v-18})`; g.fillRect(x+.5, y+.5, 7, 7); }
+      } else if (tr.theme === 'city'){
+        g.fillStyle = '#8e9096'; g.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 16) for (let x = (y/16)%2 ? 8 : 0; x < 128; x += 16){ const v = 132 + rnd()*22 | 0; g.fillStyle = `rgb(${v},${v+1},${v+5})`; g.fillRect(x+.5, y+.5, 15, 15); }
       } else {
-        g.fillStyle = '#3f8a36'; g.fillRect(0, 0, 128, 128);
+        g.fillStyle = tr.theme === 'mount' ? '#7c7060' : tr.theme === 'farm' ? '#6aa83c' : '#3f8a36'; g.fillRect(0, 0, 128, 128);
         for (let k = 0; k < 300; k++){ g.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.06)'; g.fillRect(rnd()*128, rnd()*128, 2 + rnd()*4, 1 + rnd()*3); }
       }
     });
@@ -1857,7 +1889,7 @@ function runHost(){
     const rampMat = own(new T.MeshStandardMaterial({map:rampTex, roughness:.6, side:T.DoubleSide}));
     for (const r of tr.ramps){
       const pt = pointAt(tr, r.s), w = HW[pt.i];
-      const L = 56, W = w - 6, Hh = 18, x0 = -L/2, x1 = L/2, z0 = -W/2, z1 = W/2;
+      const L = r.side ? 56 : 80, W = r.side ? w - 6 : 2*w - 10, Hh = r.side ? 18 : 24, x0 = -L/2, x1 = L/2, z0 = -W/2, z1 = W/2;
       const v = [
         [x0,.7,z0],[x1,Hh,z0],[x0,.7,z1], [x0,.7,z1],[x1,Hh,z0],[x1,Hh,z1],
         [x1,.7,z0],[x1,.7,z1],[x1,Hh,z0], [x1,Hh,z0],[x1,.7,z1],[x1,Hh,z1],
@@ -1891,6 +1923,7 @@ function runHost(){
     for (const s of [-1, 1]) for (let i = 0; i < N; i += 3){
       const j = (i+3)%N, a = off(i, RVi(i)*s), b = off(j, RVi(j)*s);
       if (!clearL(a[0], a[1], RVi(i)-8, HG[i]) || !clearL(b[0], b[1], RVi(j)-8, HG[j])) continue;
+      if (tr.isOpen(tr.cum[i]) || tr.isOpen(tr.cum[j])) continue;
       segs.push([a, b, ((i/3)|0) % 2, (HG[i] + HG[j])/2]);
       if (((i/3)|0) % 2 === 0) posts.push([a, HG[i]]);
     }
@@ -2040,18 +2073,87 @@ function runHost(){
       } else { const cone = new T.Mesh(coneG, leaf[k % 3]); cone.scale.setScalar(r); cone.position.y = r*2; cone.castShadow = true; t.add(cone); }
       t.position.set(x, 0, z); t.rotation.y = rnd()*6; trackGroup.add(t);
     };
+    const TMAX = {city:0, mount:35, farm:45}[tr.theme] ?? 150;
+    themeScenery({T, M, own, add, rnd, d3, RV, tr, stands});
     let trees = 0;
-    for (let k = 0; k < 1200 && trees < 150; k++){
+    for (let k = 0; k < 1200 && trees < TMAX; k++){
       const x = 40 + rnd()*(WW-80), z = 40 + rnd()*(WH-80), r = 13 + rnd()*16;
       if (nearest(tr, x, z, -1).d < RV + 22 + r || R3.inWater(x, z, r + 10)) continue;
       if (stands.some(q => Math.hypot(q[0]-x, q[1]-z) < 210)) continue;
       tree(x, z, r, k); trees++;
     }
-    for (let k = 0; k < 160; k++){
+    for (let k = 0; k < (tr.theme === 'city' || tr.theme === 'mount' ? 0 : 160); k++){
       const x = -900 + rnd()*(WW+1800), z = -700 + rnd()*(WH+1400);
       if (x > -40 && x < WW+40 && z > -40 && z < WH+40) continue;
       if (R3.inWater(x, z, 20)) continue;
       tree(x, z, 16 + rnd()*20, k);
+    }
+  }
+  /* ---------- cenários das pistas Baixa, Montanha e Quinta ---------- */
+  function themeScenery({T, M, own, add, rnd, d3, RV, tr, stands}){
+    const th = tr.theme, free = (x, z, r) => nearest(tr, x, z, -1).d > RV + 26 + r && !R3.inWater(x, z, r + 10) && !stands.some(q => Math.hypot(q[0]-x, q[1]-z) < 200 + r);
+    if (th === 'city'){
+      const spots = [];
+      for (let k = 0; k < 5000 && spots.length < 300; k++){
+        const x = -700 + rnd()*(WW + 1400), z = -600 + rnd()*(WH + 1200), sz = 70 + rnd()*90;
+        if (!free(x, z, sz*.72) || spots.some(q => Math.hypot(q[0]-x, q[1]-z) < (q[2] + sz)*.58)) continue;
+        spots.push([x, z, sz]);
+      }
+      const t = canvasTex(128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#4a5866'; for (let r = 0; r < 8; r++) for (let k = 0; k < 4; k++) g.fillRect(k*32 + 7, r*16 + 3, 18, 10); });
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      const fm = own(new T.MeshStandardMaterial({map:t, roughness:.8})); if (STY === 3) nightWindows(fm, 4, 8);
+      const body = new T.InstancedMesh(own(new T.BoxGeometry(1, 1, 1)), fm, spots.length);
+      const top = new T.InstancedMesh(own(new T.BoxGeometry(1, 1, 1)), M('#3b3f47'), spots.length);
+      const cols = ['#d9d4c7','#c4ccd6','#e8dcc4','#b9c2b0','#d8b9a4','#f0f0ea','#a9b4c2'].map(c => new T.Color(STY === 1 ? c.replace(/./g, ch => ch) : c));
+      spots.forEach(([x, z, sz], n) => {
+        const h = 60 + rnd()*rnd()*260, w = sz, d = sz*(.7 + rnd()*.3);
+        d3.position.set(x, h/2, z); d3.rotation.set(0, (rnd() < .5 ? 0 : Math.PI/2), 0); d3.scale.set(w, h, d); d3.updateMatrix(); body.setMatrixAt(n, d3.matrix); body.setColorAt(n, cols[n % cols.length]);
+        d3.position.set(x, h + 3, z); d3.scale.set(w*.6, 6, d*.6); d3.updateMatrix(); top.setMatrixAt(n, d3.matrix);
+      });
+      body.castShadow = body.receiveShadow = true; top.castShadow = true; add(body); add(top);
+    } else if (th === 'mount'){
+      const n0 = 260, rocks = new T.InstancedMesh(own(new T.IcosahedronGeometry(1, STY ? 1 : 0)), M('#8a8378'), n0), cols = ['#8a8378','#77705f','#9b9488','#6d665a'].map(c => new T.Color(c));
+      let n = 0;
+      for (let k = 0; k < 4000 && n < n0; k++){
+        const x = -800 + rnd()*(WW + 1600), z = -700 + rnd()*(WH + 1400), r = 18 + rnd()*rnd()*120;
+        if (!free(x, z, r)) continue;
+        d3.position.set(x, r*.25, z); d3.rotation.set(rnd(), rnd()*6, rnd()); d3.scale.set(r, r*(.5 + rnd()*.6), r*(.7 + rnd()*.5)); d3.updateMatrix(); rocks.setMatrixAt(n, d3.matrix); rocks.setColorAt(n, cols[n % 4]); n++;
+      }
+      rocks.count = n; rocks.castShadow = rocks.receiveShadow = true; add(rocks);
+      // picos com neve à volta
+      for (const [x, z, r, h] of [[-500, 300, 520, 900], [-450, 1500, 480, 760], [WW + 500, 400, 560, 980], [WW + 520, 1450, 500, 820], [900, -600, 600, 900], [2300, -620, 640, 1000], [1600, WH + 650, 620, 860]]){
+        const m = add(new T.Mesh(own(new T.ConeGeometry(r, h, 9)), M('#6f675b')), true); m.position.set(x, h/2 - 20, z);
+        const cap = add(new T.Mesh(own(new T.ConeGeometry(r*.34, h*.34, 9)), M('#f4f6f8')), true); cap.position.set(x, h - h*.17 - 18, z);
+      }
+    } else if (th === 'farm'){
+      // milheirais: canteiros de pés de milho alinhados
+      const stalks = [], fields = [];
+      for (let k = 0; k < 900 && fields.length < 9; k++){
+        const x = 100 + rnd()*(WW - 200), z = 100 + rnd()*(WH - 200), w = 220 + rnd()*260, d = 160 + rnd()*200;
+        const ok = [[0, 0], [-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]].every(([u, v]) => free(x + u*w, z + v*d, 20));
+        if (!ok || fields.some(f => Math.abs(f[0] - x) < (f[2] + w)/2 + 30 && Math.abs(f[1] - z) < (f[3] + d)/2 + 30)) continue;
+        fields.push([x, z, w, d]);
+        for (let u = -w/2; u < w/2; u += 16) for (let v = -d/2; v < d/2; v += 14) stalks.push([x + u + rnd()*4, z + v + rnd()*4, 20 + rnd()*8]);
+      }
+      const N0 = Math.min(stalks.length, 5000), corn = new T.InstancedMesh(own(new T.CylinderGeometry(1.6, 2.4, 1, 5)), M('#c9b23c'), N0), cc = ['#c9b23c','#b7a332','#8fae3a','#d4c04a'].map(c => new T.Color(c));
+      for (let n = 0; n < N0; n++){ const [x, z, h] = stalks[n]; d3.position.set(x, h/2, z); d3.rotation.set((rnd()-.5)*.2, rnd()*6, (rnd()-.5)*.2); d3.scale.set(1, h, 1); d3.updateMatrix(); corn.setMatrixAt(n, d3.matrix); corn.setColorAt(n, cc[n % 4]); }
+      corn.castShadow = true; add(corn);
+      // fardos de palha e celeiro
+      const bales = new T.InstancedMesh(own(new T.CylinderGeometry(11, 11, 16, 14)), M('#e0c068'), 60); let nb = 0;
+      for (let k = 0; k < 2000 && nb < 60; k++){ const x = rnd()*WW, z = rnd()*WH; if (!free(x, z, 14) || fields.some(f => Math.abs(f[0]-x) < f[2]/2 + 16 && Math.abs(f[1]-z) < f[3]/2 + 16)) continue; d3.position.set(x, 11, z); d3.rotation.set(0, rnd()*6, Math.PI/2); d3.scale.set(1, 1, 1); d3.updateMatrix(); bales.setMatrixAt(nb++, d3.matrix); }
+      bales.count = nb; bales.castShadow = true; add(bales);
+      for (let k = 0; k < 400; k++){
+        const x = 200 + rnd()*(WW - 400), z = 200 + rnd()*(WH - 400);
+        if (!free(x, z, 120) || fields.some(f => Math.abs(f[0]-x) < f[2]/2 + 120 && Math.abs(f[1]-z) < f[3]/2 + 120)) continue;
+        const g = new T.Group();
+        const b = new T.Mesh(own(new T.BoxGeometry(150, 70, 100)), M('#b23a2e')); b.position.y = 35;
+        const roof = new T.Mesh(own(new T.CylinderGeometry(62, 62, 156, 3)), M('#5b4a3c')); roof.rotation.set(0, 0, Math.PI/2); roof.position.y = 88; roof.scale.set(1, 1, 1.15);
+        const door = new T.Mesh(own(new T.BoxGeometry(2, 44, 40)), M('#f2efe6')); door.position.set(76, 22, 0);
+        const silo = new T.Mesh(own(new T.CylinderGeometry(22, 22, 120, 14)), M('#c9ccd1', {metalness:.4, roughness:.4})); silo.position.set(-40, 60, 80);
+        const dome = new T.Mesh(own(new T.SphereGeometry(22, 14, 8, 0, Math.PI*2, 0, Math.PI/2)), M('#c9ccd1', {metalness:.4, roughness:.4})); dome.position.set(-40, 120, 80);
+        for (const m of [b, roof, door, silo, dome]){ m.castShadow = m.receiveShadow = true; g.add(m); }
+        g.position.set(x, 0, z); g.rotation.y = rnd()*6; add(g); break;
+      }
     }
   }
   /* ---------- Passeio Alegre ---------- */
@@ -2825,7 +2927,7 @@ function runHost(){
       if (ufoOn && !m.ufo) m.ufo = makeUfo();
       if (p.carry && !m.man) m.man = makeMan();
       for (const o of m.body) o.visible = !ufoOn;
-      m.g.position.set(p.x, (p.gh || 0) + (p.z || 0) + (p.carry ? p.fly : ufoOn ? p.fly : 0), p.y);
+      m.g.position.set(p.x, (p.gh || 0) + (p.z || 0) + (p.carry ? p.fly : ufoOn ? p.fly : 0) - (p.drop || 0), p.y);
       if (ufoOn){
         const u = m.ufo; u.visible = true; u.position.set(p.x, (p.gh || 0) + p.fly + Math.sin(time*4)*3, p.y);
         u.userData.top.rotation.y = time*3; u.userData.beam.material.opacity = .18 + .1*Math.sin(time*12);
@@ -2866,8 +2968,30 @@ function runHost(){
     if (!R3.drops){ R3.drops = []; R3.puds = []; }
     pool(R3.drops, () => { const m = new T.Mesh(geo.ball, R3.goo); m.scale.set(4, 6, 4); return m; }, show ? drops.length : 0);
     drops.forEach((q, i) => R3.drops[i].position.set(q.cx || q.x, q.ch || q.h, q.cy || q.y));
-    pool(R3.puds, () => { const m = new T.Mesh(new T.CircleGeometry(1, 18), new T.MeshStandardMaterial({color:0xf7f7f2, roughness:.1, transparent:true, opacity:.9})); m.rotation.x = -Math.PI/2; return m; }, show ? puddles.length : 0);
-    puddles.forEach((q, i) => { const m = R3.puds[i]; m.position.set(q.x, q.gh + 1.2 + i*.01, q.y); const k = Math.min(1, q.life/1.5); m.scale.set(q.r*k, q.r*.85*k, 1); m.material.opacity = .9*k; });
+    if (!R3.gooTex){
+      // manchas de líquido: borrão irregular com gotas à volta, sombra no rebordo e brilho
+      R3.gooTex = [0, 1, 2, 3].map(seed => {
+        let sd = seed*7919 + 17; const rr = () => (sd = (sd*16807) % 2147483647)/2147483647;
+        const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+        const blobs = [[64, 64, 30 + rr()*6]];
+        for (let k = 0; k < 7; k++){ const a = rr()*6.283, d = 16 + rr()*22; blobs.push([64 + Math.cos(a)*d, 64 + Math.sin(a)*d, 9 + rr()*14]); }
+        for (let k = 0; k < 9; k++){ const a = rr()*6.283, d = 40 + rr()*20; blobs.push([64 + Math.cos(a)*d, 64 + Math.sin(a)*d, 2 + rr()*4]); }
+        g.fillStyle = 'rgba(205,205,200,1)'; for (const [x, y, r] of blobs){ g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); }
+        g.globalCompositeOperation = 'source-atop';
+        for (const [x, y, r] of blobs){ const gr = g.createRadialGradient(x - r*.25, y - r*.25, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,252,1)'); gr.addColorStop(.75, 'rgba(244,244,238,1)'); gr.addColorStop(1, 'rgba(200,200,195,1)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r*.92, 0, 6.283); g.fill(); }
+        g.fillStyle = 'rgba(255,255,255,1)'; for (const [x, y, r] of blobs.slice(0, 8)){ g.beginPath(); g.ellipse(x - r*.35, y - r*.4, r*.22, r*.12, -.6, 0, 6.283); g.fill(); }
+        const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+      });
+      R3.gooMats = R3.gooTex.map(t => new T.MeshStandardMaterial({map:t, transparent:true, alphaTest:.05, roughness:.06, metalness:.05, envMap:R3.env, envMapIntensity:1.1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
+    }
+    pool(R3.puds, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), R3.gooMats[0]); m.rotation.x = -Math.PI/2; m.renderOrder = 2; return m; }, show ? puddles.length : 0);
+    puddles.forEach((q, i) => {
+      const m = R3.puds[i]; if (q.tex == null){ q.tex = Math.random()*4 | 0; q.rot = Math.random()*6.283; q.born = 0; }
+      q.born = Math.min(1, (q.born || 0) + dt*5);
+      m.material = R3.gooMats[q.tex]; m.rotation.z = q.rot;
+      m.position.set(q.x, q.gh + 1.2 + i*.02, q.y);
+      const k = Math.min(1, q.life/1.5)*(.4 + .6*q.born); m.scale.set(q.r*1.25*k, q.r*1.25*k, 1);
+    });
     // minas com luz intermitente
     const blink = Math.sin(time*10) > 0;
     const armOn = M('#ff2b2b', {emissive:0xff0000, emissiveIntensity:1.2}), armOff = M('#5a0000'), idle = M('#888888');
