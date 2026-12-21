@@ -53,7 +53,7 @@ body.is-host{overflow:hidden}
   <canvas id="cv"></canvas>
   <section id="menu" class="layer menu">
     <div class="mwrap">
-      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 22 · 10 carros</div>
+      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 23 · 10 carros</div>
       <p class="tag">Corridas, saltos e explosões para até 8 amigos</p>
       <ul id="mlist"></ul>
       <p class="small mhelp">↑ ↓ escolher · ← → mudar · Enter confirmar. Também dá com o telemóvel de quem entrou primeiro: ◀ ▶ escolhe, o botão do meio confirma.</p>
@@ -290,6 +290,12 @@ input:focus{outline:none;border-color:var(--acc)}
 'use strict';
 const $ = id => document.getElementById(id);
 const PREFIX = 'turbocaos-v1-';
+// servidores para atravessar routers e dados móveis (STUN públicos + TURN público do PeerJS)
+const ICE = {config:{iceServers:[
+  {urls:['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']},
+  {urls:'stun:stun.cloudflare.com:3478'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username:'peerjs', credential:'peerjsp'}
+]}, debug:0};
 const MAXP = 8;
 const COLORS = ['#e63946','#1d7cf2','#ffd60a','#2ec4b6','#9b5de5','#ff7f11','#f15bb5','#f5f5f5'];
 const WNAME = {rocket:'Rocket', mine:'Mina', cola:'Cola de 2,5L', careca:'O Careca', ovni:'OVNI'};
@@ -673,7 +679,7 @@ function runHost(){
   function openPeer(){
     if (typeof Peer === 'undefined'){ $('qr').hidden = true; $('qr2').hidden = true; $('code2').textContent = 'sem rede'; setNet('Não consegui carregar a ligação para telemóveis (sem internet?). Podes jogar com o teclado.', true); return; }
     code = Array.from({length:4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
-    peer = new Peer(PREFIX + code);
+    peer = new Peer(PREFIX + code, ICE);
     peer.on('open', showCode);
     peer.on('error', e => {
       if (e.type === 'unavailable-id'){ try { peer.destroy(); } catch(_){} openPeer(); }
@@ -681,6 +687,8 @@ function runHost(){
     });
     peer.on('disconnected', () => { setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch(_){} }, 1500); });
     peer.on('connection', conn => {
+      setNet('Alguém está a ligar-se…');
+      conn.on('open', () => setNet('Pronto. Lê o QR code com a câmara do telemóvel.'));
       conn.on('data', d => onMsg(conn, d));
       conn.on('close', () => dropConn(conn));
       conn.on('error', () => dropConn(conn));
@@ -705,7 +713,7 @@ function runHost(){
       let p = pid ? [...players.values()].find(q => q.pid === pid) : null;
       if (p){ if (p.conn && p.conn !== conn) try { p.conn.close(); } catch(_){} p.conn = conn; p.name = name; }
       else {
-        if (phase !== 'lobby' && phase !== 'menu'){
+        if (phase === 'count' || phase === 'race' || phase === 'round'){
           if (!pending.some(q => q.conn === conn)) pending.push({conn, name, pid});
           try { conn.send({t:'msg', m:'A corrida já começou. Entras na próxima!'}); } catch(_){}
           return;
@@ -977,8 +985,9 @@ function runHost(){
     for (const [p, v] of deltas) p.cup = (p.cup || 0) + v;
     showStandings(deltas, before);
   }
+  function letWaitingIn(){ const wait = pending; pending = []; for (const q of wait) if (q.conn.open) onMsg(q.conn, {t:'join', name:q.name, pid:q.pid}); }
   function showStandings(deltas, before){
-    phase = 'stand'; big('');
+    phase = 'stand'; big(''); letWaitingIn();
     const m = MODES[mode], last = cupI >= m.tracks.length - 1;
     $('scup').textContent = m.name + ' · pista ' + (cupI + 1) + ' de ' + m.tracks.length + ' · ' + track.name;
     $('stitle').textContent = last ? 'Classificação final' : 'Classificação';
@@ -1099,7 +1108,7 @@ function runHost(){
     for (const pc of podCars){ pc.m.g.position.y = pc.base + Math.abs(Math.sin(podT*4 + pc.k))*(pc.k === 0 ? 14 : 6); pc.m.g.rotation.y = podT*(pc.k === 0 ? 1.2 : .6) + pc.k; }
   }
   function showResults(){
-    phase = 'results'; big('');
+    phase = 'results'; big(''); letWaitingIn();
     const r = [...players.values()].sort((a, b) => (b === champ) - (a === champ) || b.pts - a.pts || b.dist - a.dist);
     $('rtrack').textContent = track.name + ' · ' + (round) + ' rondas · vencedor: ' + (champ ? champ.name : '—');
     $('rlist').innerHTML = r.map((p,k) => `<li><b>${k+1}.º</b><i class="sw" style="background:${p.color}"></i><span>${esc(p.name)}<br><small>${esc(CARS[p.car].name)}</small></span><em>${p.pts} pontos</em></li>`).join('');
@@ -3118,14 +3127,24 @@ function runPad(){
     store.set('tc-name', name);
     $('pgo').disabled = true; $('perr').textContent = 'A ligar…';
     if (peer) try { peer.destroy(); } catch(e){}
-    peer = new Peer();
+    peer = new Peer(ICE);
+    let opened = false;
+    const tries = (join.tries = (join.tries || 0) + 1);
+    clearTimeout(join.timer);
+    join.timer = setTimeout(() => {
+      if (opened) return;
+      if (tries < 3){ $('perr').textContent = 'Ainda a ligar… a tentar outra vez (' + (tries + 1) + '/3)'; join(); return; }
+      join.tries = 0;
+      err('Não consegui ligar. Confirma o código, liga o telemóvel ao mesmo Wi-Fi que o ecrã grande (ou o contrário: tira do Wi-Fi e usa dados) e toca em Entrar.');
+    }, 9000);
     peer.on('open', () => {
+      $('perr').textContent = 'Ligado ao servidor, a falar com o ecrã grande…';
       conn = peer.connect(PREFIX + code, {reliable:true});
-      conn.on('open', () => conn.send({t:'join', name, pid}));
+      conn.on('open', () => { opened = true; join.tries = 0; clearTimeout(join.timer); conn.send({t:'join', name, pid}); });
       conn.on('data', onData);
       conn.on('close', () => { if (!joined) return; joined = false; show('pjoin'); err('Perdeste a ligação. Toca em Entrar para voltar.'); });
     });
-    peer.on('error', e => err(e.type === 'peer-unavailable' ? 'Não encontrei esse jogo. Confirma o código no ecrã grande.' : 'Erro de ligação (' + e.type + ').'));
+    peer.on('error', e => { clearTimeout(join.timer); join.tries = 0; err(e.type === 'peer-unavailable' ? 'Não encontrei esse jogo. Confirma o código no ecrã grande (ou lê o QR outra vez).' : e.type === 'browser-incompatible' ? 'Este browser não dá. Abre o link no Chrome ou no Safari.' : 'Erro de ligação (' + e.type + '). Toca em Entrar outra vez.'); });
     wake();
   }
   $('pgo').addEventListener('click', join);
