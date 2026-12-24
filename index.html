@@ -53,7 +53,7 @@ body.is-host{overflow:hidden}
   <canvas id="cv"></canvas>
   <section id="menu" class="layer menu">
     <div class="mwrap">
-      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 23 · 10 carros</div>
+      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 24 · 10 carros</div>
       <p class="tag">Corridas, saltos e explosões para até 8 amigos</p>
       <ul id="mlist"></ul>
       <p class="small mhelp">↑ ↓ escolher · ← → mudar · Enter confirmar. Também dá com o telemóvel de quem entrou primeiro: ◀ ▶ escolhe, o botão do meio confirma.</p>
@@ -283,6 +283,7 @@ input:focus{outline:none;border-color:var(--acc)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -1717,7 +1718,8 @@ function runHost(){
   }
   function buildTrack3D(){
     const {T, trackGroup, M} = R3;
-    TOONC = new Map();
+    TOONC = new Map(); R3.waterM = null; R3.causticM = null;
+    for (const rf of R3.reflectors || []){ try { rf.getRenderTarget().dispose(); } catch(_){} } R3.reflectors = [];
     trackGroup.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); if (o.material && o.material.userData && o.material.userData.own){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
     while (trackGroup.children.length) trackGroup.remove(trackGroup.children[0]);
     R3.sk.n = 0; R3.sk.i = 0; R3.sk.dirty = true;
@@ -1760,7 +1762,14 @@ function runHost(){
       }
     });
     gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(foz ? 110 : 60, foz ? 66 : 36);
-    const groundMat = own(new T.MeshStandardMaterial({map:gt, roughness:1}));
+    let groundMat = own(new T.MeshStandardMaterial({map:gt, roughness:1}));
+    if (STY >= 2){
+      const key = foz || tr.theme === 'alegre' ? 'stone' : tr.theme === 'city' ? 'stone' : tr.theme === 'mount' ? 'rock' : tr.theme === 'farm' ? 'farm' : 'grass';
+      const ns = noiseSet(key, 256, 6, NPAL[key], key === 'rock' ? 9 : 5, [.78, 1]);
+      const rep = foz || tr.theme === 'city' ? [40, 24] : [26, 16];
+      for (const t of [ns.map, ns.nrm, ns.rgh]) t.repeat.set(rep[0], rep[1]);
+      groundMat = new T.MeshStandardMaterial({map:ns.map, normalMap:ns.nrm, normalScale:new T.Vector2(1.2, 1.2), roughnessMap:ns.rgh, roughness:1});
+    }
     const ground = add(own(new T.Mesh(own(new T.PlaneGeometry(WW + 4000, WH + 3000)), groundMat)));
     ground.rotation.x = -Math.PI/2; ground.position.set(WW/2, 0, WH/2); ground.receiveShadow = true;
     // faixa entre duas distâncias ao eixo, à altura da pista
@@ -1780,7 +1789,7 @@ function runHost(){
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
       g.computeVertexNormals();
-      add(new T.Mesh(g, M('#ffffff', {vertexColors:true, flatShading:false, side:T.DoubleSide}))).receiveShadow = true;
+      add(new T.Mesh(g, STY >= 2 ? worldDetail(own(new T.MeshStandardMaterial({vertexColors:true, side:T.DoubleSide, roughness:.95})), .02, .9) : M('#ffffff', {vertexColors:true, flatShading:false, side:T.DoubleSide}))).receiveShadow = true;
     };
     // paredes laterais da plataforma (quando a pista sobe)
     const walls = (oo, color, deck) => {
@@ -1800,8 +1809,8 @@ function runHost(){
       add(new T.Mesh(g, M(color, {side:T.DoubleSide})), true);
     };
     const WO = i => HW[i] + 64;
-    ribbon(i => HW[i], WO, .3, i => foz ? '#d6cfbf' : (HG[i] > 3 ? '#57a24a' : '#3f8a36'));
-    ribbon(i => -WO(i), i => -HW[i], .3, i => foz ? '#d6cfbf' : (HG[i] > 3 ? '#57a24a' : '#3f8a36'));
+    ribbon(i => HW[i], WO, .3, i => foz ? '#d6cfbf' : STY >= 2 ? (HG[i] > 3 ? '#6a8f45' : '#55813a') : (HG[i] > 3 ? '#57a24a' : '#3f8a36'));
+    ribbon(i => -WO(i), i => -HW[i], .3, i => foz ? '#d6cfbf' : STY >= 2 ? (HG[i] > 3 ? '#6a8f45' : '#55813a') : (HG[i] > 3 ? '#57a24a' : '#3f8a36'));
     walls(WO, foz ? '#9a9286' : '#7a6448');
     walls(i => -WO(i), foz ? '#9a9286' : '#7a6448');
     // pontes: tabuleiro com face inferior e pilares
@@ -1824,6 +1833,21 @@ function runHost(){
     // lagos e rios
     for (const [wx, wz, rx, rz] of tr.water){
       const rim = new T.Mesh(own(new T.CircleGeometry(1, 40)), M(foz ? '#a39c90' : '#c9b98f')); rim.rotation.x = -Math.PI/2; rim.position.set(wx, .15, wz); rim.scale.set(rx + 14, rz + 14, 1); rim.receiveShadow = true; trackGroup.add(rim);
+      if (STY >= 2){
+        const rip = noiseSet('ripple', 128, 4, [[40,110,160],[60,130,180]], 4, [.02, .12]);
+        if (!R3.waterM){ R3.waterM = new T.MeshStandardMaterial({color:'#2f6f8f', roughness:.04, metalness:.25, envMap:R3.env, envMapIntensity:1.3, normalMap:rip.nrm, normalScale:new T.Vector2(.6, .6), transparent:true, opacity:GFX >= 3 ? .55 : .92}); rip.nrm.repeat.set(.02, .02); }
+        // cáusticas: manchas de luz no fundo, por baixo da superfície
+        if (!R3.causticM){ const ct = canvasTex(256, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(190,240,255,.55)'; g.lineWidth = 2.2; for (let k = 0; k < 90; k++){ g.beginPath(); const x = rnd()*256, y = rnd()*256, r = 8 + rnd()*20; g.ellipse(x, y, r, r*.6, rnd()*3, 0, 6.28); g.stroke(); } }); ct.wrapS = ct.wrapT = T.RepeatWrapping; ct.repeat.set(.012, .012); R3.causticM = new T.MeshBasicMaterial({map:ct, transparent:true, blending:T.AdditiveBlending, depthWrite:false, opacity:.6}); }
+        const bed = new T.Mesh(own(new T.CircleGeometry(1, 40)), M('#2e5a5a')); bed.rotation.x = -Math.PI/2; bed.position.set(wx, .2, wz); bed.scale.set(rx, rz, 1); trackGroup.add(bed);
+        const cs = new T.Mesh(own(new T.CircleGeometry(1, 40)), R3.causticM); cs.rotation.x = -Math.PI/2; cs.position.set(wx, .25, wz); cs.scale.set(rx, rz, 1); trackGroup.add(cs);
+        if (GFX >= 3 && T.Reflector){
+          const rf = new T.Reflector(new T.CircleGeometry(1, 40), {textureWidth:512, textureHeight:512, color:0x8fa9b4, clipBias:.003});
+          rf.rotation.x = -Math.PI/2; rf.position.set(wx, .3, wz); rf.scale.set(rx, rz, 1); trackGroup.add(rf);
+          (R3.reflectors = R3.reflectors || []).push(rf);
+        }
+        const wm = new T.Mesh(own(new T.CircleGeometry(1, 40)), R3.waterM); wm.rotation.x = -Math.PI/2; wm.position.set(wx, .4, wz); wm.scale.set(rx, rz, 1); trackGroup.add(wm);
+        continue;
+      }
       const wm = new T.Mesh(own(new T.CircleGeometry(1, 40)), own(new T.MeshStandardMaterial({color:'#2d78b0', roughness:.25, metalness:.2}))); wm.rotation.x = -Math.PI/2; wm.position.set(wx, .35, wz); wm.scale.set(rx, rz, 1); trackGroup.add(wm);
       for (let k = 0; k < 6; k++){ const w = new T.Mesh(own(new T.PlaneGeometry(rx*.35, 2.5)), M('#e8f3fa', {emissive:0x335566})); w.rotation.x = -Math.PI/2; w.position.set(wx + (rnd()-.5)*rx, .5, wz + (rnd()-.5)*rz*1.2); trackGroup.add(w); }
     }
@@ -1834,6 +1858,7 @@ function runHost(){
       for (let k = 0; k < 6; k++){ g.fillStyle = 'rgba(0,0,0,.08)'; g.beginPath(); g.ellipse(rnd()*128, rnd()*128, 8 + rnd()*14, 4 + rnd()*8, rnd()*3, 0, 6.3); g.fill(); }
     });
     at.wrapS = at.wrapT = T.RepeatWrapping;
+    R3.asphaltN = STY >= 2 ? noiseSet('asphalt', 128, 5, NPAL.asphalt, 7, [.55, .95]) : null;
     {
       const pos = [], uv = [];
       for (let i = 0; i < N; i++){
@@ -1847,7 +1872,7 @@ function runHost(){
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       g.computeVertexNormals();
-      add(new T.Mesh(g, own(new T.MeshStandardMaterial({map:at, roughness:.95, side:T.DoubleSide})))).receiveShadow = true;
+      add(new T.Mesh(g, own(new T.MeshStandardMaterial(Object.assign({map:at, roughness:.95, side:T.DoubleSide}, R3.asphaltN ? {normalMap:R3.asphaltN.nrm, normalScale:new T.Vector2(.9, .9), roughnessMap:R3.asphaltN.rgh, roughness:1} : {}))))).receiveShadow = true;
     }
     if (foz){
       ribbon(i => HW[i], i => HW[i]+16, 1.4, () => '#ddd7ca');
@@ -1882,7 +1907,7 @@ function runHost(){
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
         g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
         g.computeVertexNormals();
-        add(new T.Mesh(g, M('#ffffff', {vertexColors:true, side:T.DoubleSide})), true);
+        add(new T.Mesh(g, STY >= 2 ? worldDetail(own(new T.MeshStandardMaterial({vertexColors:true, side:T.DoubleSide, roughness:.95})), .012, .55) : M('#ffffff', {vertexColors:true, side:T.DoubleSide})), true);
       }
     }
     // linha de meta
@@ -2098,6 +2123,71 @@ function runHost(){
       tree(x, z, 16 + rnd()*20, k);
     }
   }
+  /* ---------- realismo: ruído procedimental, relevo, rugosidade, brilho de rebordo ---------- */
+  // ruído "value noise" que repete nas bordas; devolve um Float32Array size*size entre 0 e 1
+  function noiseField(size, oct, seed){
+    let sd = seed*9973 + 7; const rr = () => (sd = (sd*16807) % 2147483647)/2147483647;
+    const out = new Float32Array(size*size);
+    let amp = 1, tot = 0;
+    for (let o = 0; o < oct; o++){
+      const cells = 4 << o, grid = new Float32Array(cells*cells);
+      for (let k = 0; k < grid.length; k++) grid[k] = rr();
+      const st = size/cells;
+      for (let y = 0; y < size; y++){
+        const gy = y/st, y0 = gy | 0, fy = gy - y0, sy = fy*fy*(3 - 2*fy), ya = y0 % cells, yb = (y0 + 1) % cells;
+        for (let x = 0; x < size; x++){
+          const gx = x/st, x0 = gx | 0, fx = gx - x0, sx = fx*fx*(3 - 2*fx), xa = x0 % cells, xb = (x0 + 1) % cells;
+          const a = grid[ya*cells + xa], b = grid[ya*cells + xb], c = grid[yb*cells + xa], d = grid[yb*cells + xb];
+          out[y*size + x] += amp*((a + (b - a)*sx) + ((c + (d - c)*sx) - (a + (b - a)*sx))*sy);
+        }
+      }
+      tot += amp; amp *= .5;
+    }
+    for (let k = 0; k < out.length; k++) out[k] /= tot;
+    return out;
+  }
+  // conjunto de texturas: cor, relevo (normal map) e rugosidade, a partir do mesmo ruído
+  function noiseSet(key, size, oct, pal, bump, rough){
+    R3.noise = R3.noise || {};
+    if (R3.noise[key]) return R3.noise[key];
+    const T = R3.T, h = noiseField(size, oct, key.length*31 + key.charCodeAt(0));
+    const mk = fill => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), im = g.createImageData(size, size); fill(im.data); g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
+    const lerp = (a, b, t) => a + (b - a)*t;
+    const map = mk(d => { for (let k = 0; k < size*size; k++){ const v = h[k], f = Math.min(pal.length - 1.001, Math.max(0, v*1.6 - .3)*(pal.length - 1)), i = f | 0, t = f - i, A = pal[i], B = pal[i+1], sp = (Math.sin(k*12.9898)*43758.5453 % 1)*10; for (let c = 0; c < 3; c++) d[k*4+c] = lerp(A[c], B[c], t) + sp; d[k*4+3] = 255; } });
+    const nrm = mk(d => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++){ const k = y*size + x, l = h[y*size + (x + size - 1) % size], r = h[y*size + (x + 1) % size], u = h[((y + size - 1) % size)*size + x], dn = h[((y + 1) % size)*size + x]; let nx = (l - r)*bump, ny = (u - dn)*bump, nz = 1; const L = Math.hypot(nx, ny, nz); d[k*4] = (nx/L*.5 + .5)*255; d[k*4+1] = (ny/L*.5 + .5)*255; d[k*4+2] = (nz/L*.5 + .5)*255; d[k*4+3] = 255; } });
+    const rgh = mk(d => { for (let k = 0; k < size*size; k++){ const v = Math.max(0, Math.min(255, (rough[0] + (rough[1] - rough[0])*h[k])*255)); d[k*4] = d[k*4+1] = d[k*4+2] = v; d[k*4+3] = 255; } });
+    return (R3.noise[key] = {map, nrm, rgh});
+  }
+  const NPAL = {
+    grass:[[52,104,40],[66,124,46],[86,138,52],[110,132,62]],
+    sand:[[176,128,80],[198,150,98],[214,170,118],[226,188,140]],
+    rock:[[96,86,74],[120,108,92],[146,132,112],[170,156,134]],
+    farm:[[86,140,52],[104,160,58],[128,168,66],[150,160,80]],
+    stone:[[150,150,154],[170,170,174],[190,188,186],[205,202,196]],
+    asphalt:[[60,62,68],[72,74,80],[84,86,92],[98,100,106]],
+    rust:[[48,90,96],[70,120,118],[140,78,40],[176,100,52]]
+  };
+  // pormenor de ruído em coordenadas do mundo, para superfícies sem UV (bermas, muros)
+  function worldDetail(m, sc, k){
+    const ns = noiseSet('detail', 256, 6, [[110,110,110],[150,150,150],[190,190,190],[230,230,230]], 6, [.8, 1]);
+    m.onBeforeCompile = sh => {
+      sh.uniforms.dTex = {value:ns.map}; sh.uniforms.dK = {value:k}; sh.uniforms.dS = {value:sc};
+      sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix*vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform sampler2D dTex; uniform float dK; uniform float dS; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\nfloat dn = texture2D(dTex, vWP.xz*dS).r*.6 + texture2D(dTex, vWP.xz*dS*7.3).r*.4;\ndiffuseColor.rgb *= mix(1.0, .35 + dn*1.25, dK);');
+    };
+    m.needsUpdate = true; return m;
+  }
+  // brilho no rebordo (Fresnel): realça o contorno dos carros contra o fundo
+  function addRim(m, col, k){
+    if (m.userData.rim) return m; m.userData.rim = true;
+    m.onBeforeCompile = sh => {
+      sh.uniforms.rimC = {value:new R3.T.Color(col)}; sh.uniforms.rimK = {value:k};
+      sh.fragmentShader = 'uniform vec3 rimC; uniform float rimK;\n' + sh.fragmentShader.replace('#include <output_fragment>',
+        'float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);\noutgoingLight += rimC*fr*rimK;\n#include <output_fragment>');
+    };
+    m.needsUpdate = true; return m;
+  }
   /* ---------- cenários das pistas Baixa, Montanha e Quinta ---------- */
   function themeScenery({T, M, own, add, rnd, d3, RV, tr, stands}){
     const th = tr.theme, free = (x, z, r) => nearest(tr, x, z, -1).d > RV + 26 + r && !R3.inWater(x, z, r + 10) && !stands.some(q => Math.hypot(q[0]-x, q[1]-z) < 200 + r);
@@ -2121,7 +2211,8 @@ function runHost(){
       });
       body.castShadow = body.receiveShadow = true; top.castShadow = true; add(body); add(top);
     } else if (th === 'mount'){
-      const n0 = 260, rocks = new T.InstancedMesh(own(new T.IcosahedronGeometry(1, STY ? 1 : 0)), M('#8a8378'), n0), cols = ['#8a8378','#77705f','#9b9488','#6d665a'].map(c => new T.Color(c));
+      const rockM = STY >= 2 ? (() => { const ns = noiseSet('rock', 256, 6, NPAL.rock, 9, [.7, 1]); return own(new T.MeshStandardMaterial({map:ns.map, normalMap:ns.nrm, normalScale:new T.Vector2(2, 2), roughnessMap:ns.rgh, flatShading:false})); })() : M('#8a8378');
+      const n0 = 260, rocks = new T.InstancedMesh(own(new T.IcosahedronGeometry(1, STY ? 2 : 0)), rockM, n0), cols = ['#8a8378','#77705f','#9b9488','#6d665a'].map(c => new T.Color(c));
       let n = 0;
       for (let k = 0; k < 4000 && n < n0; k++){
         const x = -800 + rnd()*(WW + 1600), z = -700 + rnd()*(WH + 1400), r = 18 + rnd()*rnd()*120;
@@ -2131,7 +2222,7 @@ function runHost(){
       rocks.count = n; rocks.castShadow = rocks.receiveShadow = true; add(rocks);
       // picos com neve à volta
       for (const [x, z, r, h] of [[-500, 300, 520, 900], [-450, 1500, 480, 760], [WW + 500, 400, 560, 980], [WW + 520, 1450, 500, 820], [900, -600, 600, 900], [2300, -620, 640, 1000], [1600, WH + 650, 620, 860]]){
-        const m = add(new T.Mesh(own(new T.ConeGeometry(r, h, 9)), M('#6f675b')), true); m.position.set(x, h/2 - 20, z);
+        const m = add(new T.Mesh(own(new T.ConeGeometry(r, h, STY >= 2 ? 24 : 9, STY >= 2 ? 6 : 1)), STY >= 2 ? rockM : M('#6f675b')), true); m.position.set(x, h/2 - 20, z);
         const cap = add(new T.Mesh(own(new T.ConeGeometry(r*.34, h*.34, 9)), M('#f4f6f8')), true); cap.position.set(x, h - h*.17 - 18, z);
       }
     } else if (th === 'farm'){
@@ -2500,8 +2591,15 @@ function runHost(){
     const T = R3.T;
     const hex = '#' + col.getHexString();
     const paint = physMat('p' + hex + kind, {color:col, metalness:kind === 'ibiza' ? .1 : .45, roughness:kind === 'ibiza' ? .7 : kind === 'mart' ? .8 : .32, clearcoat:kind === 'ibiza' || kind === 'mart' ? 0 : 1, clearcoatRoughness:.06});
+    if (!paint.userData.done){
+      paint.userData.done = true;
+      const gr = noiseSet('grime', 128, 5, NPAL.asphalt, 3, kind === 'mart' ? [.45, 1] : [.18, .55]);
+      paint.roughnessMap = gr.rgh; gr.rgh.repeat.set(.04, .04); paint.roughness = 1;
+      if (kind === 'mart'){ const ru = noiseSet('rust', 128, 5, NPAL.rust, 6, [.6, 1]); ru.map.repeat.set(.05, .05); ru.nrm.repeat.set(.05, .05); paint.map = ru.map; paint.normalMap = ru.nrm; paint.color.set(0xffffff); }
+      addRim(paint, 0xffe2b8, .55);
+    }
     const glass = physMat('glass', {color:0x1b232d, metalness:.9, roughness:.05, clearcoat:1});
-    const chrome = physMat('chrome', {color:0xdfe3e8, metalness:1, roughness:.12});
+    const chrome = addRim(physMat('chrome', {color:0xdfe3e8, metalness:1, roughness:.12}), 0xfff0d8, .4);
     const rubber = physMat('rubber', {color:0x151515, metalness:0, roughness:.92, envMapIntensity:.2});
     const black = physMat('trim', {color:0x111214, metalness:.2, roughness:.5});
     const prof = {
@@ -2850,7 +2948,7 @@ function runHost(){
       R3.sky = new T.Mesh(sg, sm); R3.sky.renderOrder = -10; R3.sky.frustumCulled = false; scene.add(R3.sky);
     }
     // brilho suave nas luzes (se os scripts carregaram)
-    if ((GFX === 3 || STY === 3) && !R3.composer && T.EffectComposer && T.UnrealBloomPass){
+    if ((GFX === 3 || STY === 3 || (STY === 2 && GFX >= 2)) && !R3.composer && T.EffectComposer && T.UnrealBloomPass){
       try {
         const comp = new T.EffectComposer(renderer);
         comp.addPass(new T.RenderPass(scene, R3.cam));
@@ -2867,13 +2965,14 @@ function runHost(){
     sun.color.set(LIT.sun); sun.intensity = LIT.si; R3.hemi.intensity = LIT.hemi; R3.hemi.color.set(LIT.hc);
     scene.background.set(LIT.bg);
     R3.sky.material.uniforms.top.value.set(LIT.top); R3.sky.material.uniforms.hor.value.set(LIT.hor);
-    if (R3.composer){ const bp = R3.composer.passes[1]; bp.strength = STY === 3 ? .85 : .22; bp.threshold = STY === 3 ? .55 : .97; bp.radius = STY === 3 ? .6 : .35; }
+    if (R3.composer){ const bp = R3.composer.passes[1]; bp.strength = STY === 3 ? .85 : STY === 2 ? .32 : .22; bp.threshold = STY === 3 ? .55 : STY === 2 ? .88 : .97; bp.radius = STY === 3 ? .6 : .35; }
     renderer.shadowMap.enabled = GFX > 0; sun.castShadow = GFX > 0;
     renderer.shadowMap.type = GFX >= 2 ? T.PCFSoftShadowMap : T.PCFShadowMap;
     const sz = GFX >= 2 ? 4096 : 2048;
     if (sun.shadow.mapSize.x !== sz){ sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
     renderer.toneMapping = T.NoToneMapping;
-    scene.fog = GFX >= 2 || STY === 3 ? new T.Fog(LIT.fog, 1200, 3600) : null;
+    scene.fog = STY === 2 ? new T.FogExp2(0xe6d3b4, GFX >= 2 ? .00052 : .00036) : GFX >= 2 || STY === 3 ? new T.Fog(LIT.fog, 1200, 3600) : null;
+    if (STY === 2){ R3.sky.material.uniforms.hor.value.set('#ead6b6'); }
     for (const m of R3.cars.values()) R3.dyn.remove(m.g);
     R3.cars.clear();
     for (const list of [R3.boxes, R3.mines, R3.rockets]) { for (const m of list) R3.dyn.remove(m); list.length = 0; }
@@ -2918,7 +3017,12 @@ function runHost(){
     while (list.length < n){ const m = make(); R3.dyn.add(m); list.push(m); }
     for (let i = 0; i < list.length; i++) list[i].visible = i < n;
   }
+  function animWater(){
+    if (R3.waterM && R3.waterM.normalMap){ R3.waterM.normalMap.offset.set(time*.004, time*.0025); }
+    if (R3.causticM){ R3.causticM.map.offset.set(Math.sin(time*.3)*.02, time*.006); R3.causticM.opacity = .45 + .15*Math.sin(time*2.1); }
+  }
   function render3D(dt){
+    animWater();
     const {T, M, geo} = R3, show = phase !== 'lobby' && phase !== 'menu' && phase !== 'podium';
     if (phase === 'podium') podiumCam(dt); else camFollow(dt);
     // carros
@@ -3068,7 +3172,7 @@ function runHost(){
     const pg = R3.points.geometry;
     pg.setDrawRange(0, cnt);
     for (const k of ['position','pcolor','psize','palpha']) pg.attributes[k].needsUpdate = true;
-    if ((GFX === 3 || STY === 3) && R3.composer && phase !== 'podium') R3.composer.render(); else R3.renderer.render(R3.scene, R3.cam);
+    if ((GFX === 3 || STY === 3 || (STY === 2 && GFX >= 2)) && R3.composer && phase !== 'podium') R3.composer.render(); else R3.renderer.render(R3.scene, R3.cam);
   }
   function renderHud(){
     const r = ranking();
