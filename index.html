@@ -53,7 +53,7 @@ body.is-host{overflow:hidden}
   <canvas id="cv"></canvas>
   <section id="menu" class="layer menu">
     <div class="mwrap">
-      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 25 · 13 carros</div>
+      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 26 · 13 carros</div>
       <p class="tag">Corridas, saltos e explosões para até 8 amigos</p>
       <ul id="mlist"></ul>
       <p class="small mhelp">↑ ↓ escolher · ← → mudar · Enter confirmar. Também dá com o telemóvel de quem entrou primeiro: ◀ ▶ escolhe, o botão do meio confirma.</p>
@@ -329,7 +329,8 @@ function runHost(){
   $('host').hidden = false;
   const cv = $('cv');
   const sc = document.createElement('canvas'), sx = sc.getContext('2d');
-  const WW = 3200, WH = 1800, TW = 196;
+  // SC: escala do mundo. As pistas foram desenhadas num mapa de 3200x1800 e são esticadas SC vezes (curvas de 90° mantêm o raio)
+  const SC = 2, WW = 3200*SC, WH = 1800*SC, TW = 196;
 
   const TRACKS = [
     {name:'Foz do Porto', theme:'foz', world:true, pts:[[960,330],[1350,370],[1550,470],[1750,400],[1980,530],[2250,620],[2600,820],[2780,1060],[2640,1220],[2720,1350],[2550,1440],[2350,1450],[1900,1450],[1450,1440],[1000,1430],[700,1330],[520,1180],[560,960],[380,800],[400,600],[300,470],[250,330],[330,175],[520,150],[760,240]]},
@@ -340,17 +341,17 @@ function runHost(){
     {name:'Serra', world:true, water:[[1500,1650,85,250]],
      pts:[[400,1550,0],[1150,1555,20],[1500,1560,52],[1850,1555,20],[2700,1540,0],[3000,1350,16],[2750,1170,34],[1900,1170,48],[1150,1170,58],[850,1020,66],[1150,870,74],[2000,875,84],[2650,870,92],[2930,720,98],[2650,570,104],[1700,575,110],[900,570,114],[500,500,104],[300,750,78],[250,1100,38],[250,1400,8]]},
     // curvas de 90 graus, chicane e canal com ponte
-    {name:'Labirinto', world:true, water:[[1000,1500,70,420]], corners:92,
+    {name:'Labirinto', world:true, water:[[1000,1500,70,420]], corners:210,
      pts:[[300,1500,0,1],[300,300,30,1],[900,300,40,1],[900,900,14,1],[1400,900,14,1],[1400,300,48,1],[2000,300,56,1],[2000,900,24,1],[2500,900,10,1],[2500,300,44,1],[2950,300,40,1],[2950,1500,0,1],[2450,1500,0],[2300,1390,10],[2150,1500,0],[2000,1610,10],[1850,1500,0],[1500,1500,0],[1200,1500,30],[1000,1500,46],[800,1500,30],[600,1500,0]]},
     // viaduto enorme sobre o rio, chicane e gancho
     {name:'Viaduto', world:true, water:[[2150,1120,140,520]],
      pts:[[300,1500,0],[1100,1550,6],[1500,1450,34],[1900,1250,74],[2300,1000,96],[2700,800,76],[2950,500,42],[2700,250,20],[2200,300,10],[1900,550,0],[1600,420,0],[1300,660,0],[1000,440,0],[600,300,8],[300,500,20],[450,820,10],[250,1120,0]]},
     // a Foz do Passeio Alegre: a estrada contorna o jardim, com palmeiras dos dois lados
     // serpentina: ganchos de 180 graus nas pontas e chicanes no meio de cada reta
-    {name:'Ganchos', world:true, corners:150, water:[[1480,1520,120,70]],
+    {name:'Ganchos', world:true, corners:230, water:[[1480,1520,120,70]],
      pts:[[900,260,0],[1400,260,0],[1540,330,0,1],[1680,260,0,1],[2850,260,12,1],[2850,620,22,1],[2100,620,26],[1960,550,26,1],[1820,620,26,1],[650,620,16,1],[650,980,10,1],[1300,980,0],[1440,1050,0,1],[1580,980,0,1],[2850,980,0,1],[2850,1340,8,1],[1900,1340,14],[1760,1270,16,1],[1620,1340,16,1],[650,1340,8,1],[250,1560,0,1],[250,260,0,1]]},
     // chicanes atrás de chicanes: zigue-zagues em cima e em baixo, dois ganchos nas pontas
-    {name:'Ziguezague', world:true, corners:80, water:[[1600,900,480,120]],
+    {name:'Ziguezague', world:true, corners:210, water:[[1600,900,480,120]],
      pts:(() => { const o = [];
        for (let k = 0; k < 9; k++) o.push([500 + k*260, 300 + (k % 2 ? 210 : 0), k % 3 ? 10 : 0, 1]);
        o.push([2900, 380, 6, 1], [2950, 900, 30, 1], [2750, 1000, 38, 1], [2950, 1100, 30, 1], [2900, 1450, 8, 1]);
@@ -358,18 +359,18 @@ function runHost(){
        o.push([280, 1450, 0, 1], [230, 900, 24, 1], [430, 800, 30, 1], [280, 380, 0, 1]);
        return o; })()},
     // Baixa: quarteirões, só curvas de 90 graus entre prédios altos
-    {name:'Baixa', theme:'city', world:true, corners:85, water:[],
+    {name:'Baixa', theme:'city', world:true, corners:210, water:[],
      pts:[[300,300,0,1],[1300,300,0,1],[1300,700,0,1],[1900,700,0,1],[1900,300,0,1],[2900,300,0,1],[2900,900,0,1],[2400,900,0,1],[2400,1500,0,1],[1700,1500,0,1],[1700,1100,0,1],[1100,1100,0,1],[1100,1500,0,1],[300,1500,0,1]]},
     // Colina da Água: lagos, pontes e uma colina sem proteções — quem sai, cai
     {name:'Colina da Água', theme:'water', world:true, open:[[.3,.44],[.6,.7]], water:[[1150,1170,230,130],[2450,1230,170,100],[700,300,260,110]],
      pts:[[400,1450,0],[1200,1520,0],[1700,1420,10],[2100,1520,0],[2800,1450,0],[2950,1100,10],[2700,850,30],[2300,950,50],[2000,780,70],[2200,550,86],[2700,450,80],[2900,250,60],[2400,170,40],[1700,250,30],[1300,450,40],[1500,760,52],[1150,920,40],[800,840,30],[480,620,20],[250,900,10],[250,1250,0]]},
     // Montanha da Morte: ganchos a subir em socalcos e uma descida a pique; as bermas não têm rails
-    {name:'Montanha da Morte', theme:'mount', world:true, corners:140, open:[[.1,.5],[.56,.86]], water:[],
+    {name:'Montanha da Morte', theme:'mount', world:true, corners:230, open:[[.1,.5],[.56,.86]], water:[],
      pts:[[600,1560,0],[1800,1560,15],[2900,1560,30,1],[2900,1185,45,1],[1900,1185,60],[700,1185,72,1],[700,810,84,1],[1800,810,96],[2900,810,108,1],[2900,435,120,1],[1700,435,135],[350,435,140,1],[350,1560,0,1]]},
     // Salto da Quinta: estrada de campo entre milheirais, com dois saltos de largura inteira
     {name:'Salto da Quinta', theme:'farm', world:true, jumps:[.13, .56], water:[[1600,950,200,90]],
      pts:[[400,400,0],[1300,350,0],[1800,450,10],[2300,350,0],[2850,500,0],[2950,900,0],[2700,1200,0],[2850,1500,0],[2200,1560,0],[1600,1400,0],[1000,1560,0],[450,1450,0],[300,1000,0],[550,750,0]]},
-    {name:'Passeio Alegre', theme:'alegre', world:true, corners:130, water:[],
+    {name:'Passeio Alegre', theme:'alegre', world:true, corners:220, water:[],
      pts:[[700,360,0,1],[1500,330,0],[2500,360,0,1],[2820,820,6,1],[2520,1330,0,1],[1950,1380,0],[1650,1300,0],[1350,1390,0],[700,1340,0,1],[430,850,4,1]]}
   ];
 
@@ -463,7 +464,11 @@ function runHost(){
     const open = (def.open || []).map(([a, b]) => [a*total, b*total]);
     return {name:def.name, P, cum, total, ramps, rows, exitS:exits, open, isOpen:v => open.some(([a, b]) => v >= a && v <= b), hw, hgt, obst, narrow, bumps, water:def.water || []};
   }
-  const built = TRACKS.map(t => Object.assign(buildTrack({name:t.name, water:t.water, open:t.open, jumps:t.jumps, pts:t.corners ? expandCorners(t.pts, t.corners) : t.world ? t.pts : t.pts.map(([x,y]) => [x*2, y*2])}), {theme:t.theme || 'circuit'}));
+  const built = TRACKS.map(t => {
+    const pts = (t.world ? t.pts : t.pts.map(([x, y, ...r]) => [x*2, y*2, ...r])).map(([x, y, ...r]) => [x*SC, y*SC, ...r]);
+    return Object.assign(buildTrack({name:t.name, water:(t.water || []).map(([x, y, rx, ry]) => [x*SC, y*SC, rx*SC, ry*SC]), open:t.open, jumps:t.jumps, pts:t.corners ? expandCorners(pts, t.corners) : pts}), {theme:t.theme || 'circuit'});
+  });
+  function nearestW(tr, x, y, hint){ return nearest(tr, x, y, hint); }
 
   function segEnd(tr, i){ return i < tr.P.length-1 ? tr.cum[i+1] : tr.total; }
   function nearest(tr, x, y, hint){
@@ -517,7 +522,7 @@ function runHost(){
   const ctx = R3 ? null : cv.getContext('2d');
   const players = new Map();
   let nextId = 1, pending = [];
-  let boxes = [], rockets = [], mines = [], booms = [], parts = [], frags = [], drops = [], puddles = [];
+  let boxes = [], rockets = [], mines = [], booms = [], parts = [], frags = [], drops = [], puddles = [], dinos = [], brown = [], dinoT = 8;
   let countT = 0, lastCount = 4, raceT = 0, endT = -1, round = 1, roundOut = [], roundT = 0, pauseT = -1, respawnAt = null, gameOver = false, champ = null;
   let S = 1, ox = 0, oy = 0, dpr = 1, cw = 0, ch = 0, time = 0;
   let peer = null, code = '';
@@ -888,7 +893,7 @@ function runHost(){
     round = 1; gameOver = false; champ = null;
     placeGrid([...players.values()], 0, 0);
     boxes = layBoxes(track);
-    drops = []; puddles = [];
+    drops = []; puddles = []; dinos = []; brown = []; dinoT = 6 + Math.random()*6;
     rockets = []; mines = []; booms = []; parts = []; frags = [];
     if (R3){ R3.snap = true; R3.sk.n = 0; R3.sk.i = 0; R3.sk.dirty = true; }
     endT = -1; raceT = 0; roundT = 0; roundOut = []; countT = 3.999; lastCount = 4; phase = 'count';
@@ -953,7 +958,7 @@ function runHost(){
     const order = ranking();
     placeGrid(order, respawnAt.s + 40, respawnAt.dist + 40);
     for (const b of boxes) b.t = 0;
-    rockets = []; mines = []; drops = []; puddles = [];
+    rockets = []; mines = []; drops = []; puddles = []; brown = []; dinos = []; dinoT = 6 + Math.random()*6;
     round++; roundOut = []; roundT = 0;
     if (R3) R3.snap = true;
     countT = 2.999; lastCount = 4; phase = 'count'; big('Ronda ' + round, true);
@@ -1159,16 +1164,49 @@ function runHost(){
     const fx = Math.cos(c.h), fy = Math.sin(c.h);
     if (w === 'rocket'){ rockets.push({x:c.x+fx*24, y:c.y+fy*24, vx:fx*820 + c.vx*.3, vy:fy*820 + c.vy*.3, o:c, age:0, gh:c.gh || 0, idx:c.idx}); beep(320,.25,'sawtooth',.06); }
     else if (w === 'mine'){ mines.push({x:c.x-fx*26, y:c.y-fy*26, o:c, arm:.6, life:30, gh:c.gh || 0}); beep(170,.12,'square',.06); }
-    else if (w === 'cola'){ c.boost = 2.4; c.cola = 2.4; send(c, {t:'cola'}); for (let k = 0; k < 5; k++) setTimeout(() => beep(240 + k*70, .09, 'sine', .07), k*70); }
+    else if (w === 'cola'){ c.boost = 1.8; c.cola = 1.8; send(c, {t:'cola'}); for (let k = 0; k < 5; k++) setTimeout(() => beep(240 + k*70, .09, 'sine', .07), k*70); }
     else if (w === 'careca') startCarry(c);
     else if (w === 'ovni'){ c.ovni = 4.5; c.dropT = .4; beep(900, .5, 'sine', .05); setTimeout(() => beep(600, .5, 'sine', .05), 250); }
     broadcast();
   }
+  // dinossauros: aparecem à frente do líder, atravessam a pista e largam tinta castanha; quem pisa a tinta morre
+  function dinoTick(dt, cars){
+    const T = track.total, alive = cars.filter(c => !c.out && c.x != null);
+    if ((dinoT -= dt) <= 0 && dinos.length < 2 && alive.length){
+      dinoT = 13 + Math.random()*10;
+      const lead = alive.reduce((a, b) => b.dist > a.dist ? b : a);
+      const s0 = ((lead.lastS + 700 + Math.random()*800) % T + T) % T, pt = pointAt(track, s0), hw = track.hw[pt.i], sd = Math.random() < .5 ? -1 : 1;
+      const nx = -Math.sin(pt.a), ny = Math.cos(pt.a), o = (hw + 260)*sd;
+      dinos.push({x:pt.x + nx*o, y:pt.y + ny*o, tx:pt.x - nx*o, ty:pt.y - ny*o, h:Math.atan2(-ny*sd, -nx*sd), t:0, drop:.3, gh:heightAt(track, pt.i, s0), idx:pt.i, life:1});
+      beep(70, .6, 'sawtooth', .07); setTimeout(() => beep(55, .7, 'sawtooth', .07), 250);
+    }
+    for (let i = dinos.length - 1; i >= 0; i--){
+      const d = dinos[i], dx = d.tx - d.x, dy = d.ty - d.y, L = Math.hypot(dx, dy);
+      d.t += dt;
+      if (L < 8){ d.life -= dt*1.5; if (d.life <= 0) dinos.splice(i, 1); continue; }
+      const v = 62; d.x += dx/L*v*dt; d.y += dy/L*v*dt; d.h = Math.atan2(dy, dx);
+      const n = nearest(track, d.x, d.y, d.idx); d.idx = n.i; d.gh = heightAt(track, n.i, n.s);
+      if ((d.drop -= dt) <= 0 && n.d < track.hw[n.i] + 10){
+        d.drop = .75 + Math.random()*.4;
+        brown.push({x:d.x - dx/L*22 + (Math.random() - .5)*16, y:d.y - dy/L*22 + (Math.random() - .5)*16, r:30, life:16, gh:d.gh, born:0});
+      }
+      // quem bate no dinossauro é empurrado para trás
+      for (const c of cars) if (!c.out && !c.carry && !(c.ovni > 0)){ const ex = c.x - d.x, ey = c.y - d.y, e = Math.hypot(ex, ey); if (e < 34 && e > 0){ c.x = d.x + ex/e*34; c.y = d.y + ey/e*34; const vn = c.vx*ex/e + c.vy*ey/e; if (vn < 0){ c.vx -= ex/e*vn*1.6; c.vy -= ey/e*vn*1.6; c.spinV = (c.spinV || 0) + (Math.random() - .5)*4; } } }
+    }
+    for (let i = brown.length - 1; i >= 0; i--){
+      const q = brown[i]; q.life -= dt;
+      if (q.life <= 0){ brown.splice(i, 1); continue; }
+      for (const c of cars) if (!c.out && !c.carry && !(c.ovni > 0) && c.falling == null && (c.z || 0) < 6 && Math.abs((c.gh || 0) - q.gh) < 14 && Math.hypot(c.x - q.x, c.y - q.y) < q.r*.85){
+        kill(c, ' pisou a tinta do dinossauro!');
+      }
+    }
+    if (brown.length > 50) brown.splice(0, brown.length - 50);
+  }
   // o careca agarra no carro e leva-o até passar o carro da frente
   function startCarry(c){
     const ahead = [...players.values()].filter(q => !q.out && q !== c && q.dist > c.dist).sort((a, b) => a.dist - b.dist)[0];
-    const to = Math.min(ahead ? ahead.dist + 95 : c.dist + 380, c.dist + 1500);
-    c.carry = {from:c.dist, to, s0:c.lastS, t:0, dur:1.1 + (to - c.dist)/900};
+    const to = ahead ? ahead.dist + 170 : c.dist + 700;
+    c.carry = {from:c.dist, to, s0:c.lastS, t:0, dur:Math.min(3.2, 1.1 + (to - c.dist)/1100)};
     c.air = false; c.vY = 0;
     beep(150, .3, 'sawtooth', .05); setTimeout(() => beep(120, .4, 'sawtooth', .05), 200);
   }
@@ -1181,7 +1219,7 @@ function runHost(){
     c.gh = heightAt(track, pt.i, s); c.Y = c.gh; c.z = 0; c.fly = 34*Math.min(1, u*7, (1 - u)*7);
     c.pitch = 0; c.roll = 0; c.walk = (c.walk || 0) + dt*14;
     if (Math.random() < .5) parts.push({x:c.x + Math.cos(c.h)*4, y:c.y + Math.sin(c.h)*4, h:c.gh + 30, vx:(Math.random()-.5)*20, vy:(Math.random()-.5)*20, vh:40, life:1, max:1, c:'#dddddd', r:4, g:2, a:.5});
-    if (u >= 1){ c.carry = null; c.fly = 0; c.vx = Math.cos(c.h)*200; c.vy = Math.sin(c.h)*200; c.offT = 0; }
+    if (u >= 1){ c.carry = null; c.fly = 0; c.vx = Math.cos(c.h)*240; c.vy = Math.sin(c.h)*240; c.offT = 0; c.boost = Math.max(c.boost || 0, .7); c.spinV = 0; }
   }
   function fallTick(c, dt){
     c.falling += dt; c.x += c.fallVx*dt*.8; c.y += c.fallVy*dt*.8;
@@ -1239,16 +1277,17 @@ function runHost(){
     if (c.wob > 0) c.wob -= dt;
     // subidas travam, descidas dão balanço
     if (!air) vF -= 700*slope*(fx*tx + fy*ty)*dt;
-    let max = onRoad ? 250 : 110;
-    if (c.boost > 0){ c.boost -= dt; max *= c.cola > 0 ? 1.7 : 1.55; if (racing && c.stun <= 0) vF += (c.cola > 0 ? 800 : 650)*dt; }
+    let max = onRoad ? 250 : 222;
+    if (c.boost > 0){ c.boost -= dt; max *= c.cola > 0 ? 1.22 : 1.55; if (racing && c.stun <= 0) vF += (c.cola > 0 ? 380 : 650)*dt; }
     if (c.cola > 0) c.cola -= dt;
     if (c.ovni > 0){ c.ovni -= dt; max *= 1.1; }
-    if (c.slime > 0){ c.slime -= dt; max *= .62; }
-    if (c.spinV){ c.h += c.spinV*dt; c.spinV *= Math.max(0, 1 - 5*dt); if (Math.abs(c.spinV) < .01) c.spinV = 0; }
-    if (!air) vF -= vF*(onRoad ? .6 : 2.2)*dt;
+    if (c.slime > 0){ c.slime -= dt; max *= .45; }
+    // pião: o carro roda e escorrega; trava devagar para dar tempo a dar meia volta
+    if (c.spinV){ c.h += c.spinV*dt; c.spinV *= Math.max(0, 1 - (Math.abs(c.spinV) > 2 ? 1.6 : 4)*dt); if (Math.abs(c.spinV) < .01) c.spinV = 0; }
+    if (!air) vF -= vF*(onRoad ? .6 : .9)*dt;
     if (vF > max) vF -= (vF-max)*Math.min(1, 10*dt);
     if (vF < -130) vF = -130;
-    if (!air) vL -= vL*Math.min(1, (c.slime > 0 ? 1.2 : onRoad ? (c.wob > 0 ? 3.5 : 6) : 4)*dt);
+    if (!air) vL -= vL*Math.min(1, (Math.abs(c.spinV || 0) > 1.5 ? 1.1 : c.slime > 0 ? .8 : onRoad ? (c.wob > 0 ? 3.5 : 6) : 5)*dt);
     fx = Math.cos(c.h); fy = Math.sin(c.h);
     c.vx = fx*vF - fy*vL; c.vy = fy*vF + fx*vL;
     c.x += c.vx*dt; c.y += c.vy*dt;
@@ -1293,12 +1332,24 @@ function runHost(){
       c.prs = (c.prs || 0) + (-70*((c.pitch || 0) - gp) - 7*(c.prs || 0))*dt; c.pitch = (c.pitch || 0) + c.prs*dt;
     }
     c.gh = gh2; c.z = Math.max(0, c.Y - gh2);
-    if (track.isOpen(nw.s) && !c.air && !(c.ovni > 0) && !c.carry && nw.d > track.hw[nw.i] + 26 && racing){
+    const overWater = (track.water || []).some(([wx, wz, rx, rz]) => ((c.x - wx)/rx)**2 + ((c.y - wz)/rz)**2 < 1);
+    if (c.ovni > 0){
+      // o OVNI passa por cima de rails, muros e água; só não sai do mapa
+      if (nw.d > track.hw[nw.i] + 520){ const nx = (c.x - nw.px)/nw.d, ny = (c.y - nw.py)/nw.d, lim = track.hw[nw.i] + 520; c.x = nw.px + nx*lim; c.y = nw.py + ny*lim; }
+      c.wasOvni = true;
+    }
+    else if (c.wasOvni){
+      // acabou o voo: aterra de volta na estrada
+      c.wasOvni = false;
+      if (nw.d > track.hw[nw.i]){ const nx = (c.x - nw.px)/nw.d, ny = (c.y - nw.py)/nw.d, lim = track.hw[nw.i]*.6; c.x = nw.px + nx*lim; c.y = nw.py + ny*lim; c.h = Math.atan2(c.vy, c.vx); }
+    }
+    else if (track.isOpen(nw.s) && !c.air && !c.carry && racing && nw.d > track.hw[nw.i] + 26 && (gh2 > 20 || overWater)){
       c.falling = 0; c.fallVx = c.vx; c.fallVy = c.vy; beep(300, .5, 'sawtooth', .05); setTimeout(() => beep(150, .5, 'sawtooth', .05), 200);
     }
-    else if (nw.d > rail){
+    else if (nw.d > (track.isOpen(nw.s) ? track.hw[nw.i] + 220 : rail)){
+      const rail2 = track.isOpen(nw.s) ? track.hw[nw.i] + 220 : rail;
       const nx = (c.x - nw.px)/nw.d, ny = (c.y - nw.py)/nw.d;
-      c.x = nw.px + nx*rail; c.y = nw.py + ny*rail;
+      c.x = nw.px + nx*rail2; c.y = nw.py + ny*rail2;
       const vn = c.vx*nx + c.vy*ny;
       if (vn > 0){ c.vx -= nx*vn*1.5; c.vy -= ny*vn*1.5; }
       c.vx *= .94; c.vy *= .94;
@@ -1334,7 +1385,7 @@ function runHost(){
   }
   // choques: cada carro são dois círculos (frente e traseira); ressaltam, empurram e o toque de lado faz rodar um bocado
   function collide(cars){
-    const RC = 13, OF = 10, E = .6;
+    const RC = 13, OF = 11, E = .5;
     for (let i = 0; i < cars.length; i++) for (let j = i+1; j < cars.length; j++){
       const a = cars[i], b = cars[j];
       if (a.carry || b.carry || a.ovni > 0 || b.ovni > 0 || a.falling != null || b.falling != null) continue;
@@ -1353,9 +1404,10 @@ function runHost(){
       a.vx -= ix; a.vy -= iy; b.vx += ix; b.vy += iy;
       // ponto de contacto: torce o carro conforme onde levou o toque
       const mx = (best.p[0] + best.q[0])/2, my = (best.p[1] + best.q[1])/2;
-      const ta = ((mx - a.x)*(-iy) - (my - a.y)*(-ix))*.00042, tb = ((mx - b.x)*iy - (my - b.y)*ix)*.00042;
-      a.spinV = Math.max(-2.4, Math.min(2.4, (a.spinV || 0) + ta*6));
-      b.spinV = Math.max(-2.4, Math.min(2.4, (b.spinV || 0) + tb*6));
+      // toque na traseira ou na frente de lado: dá pião (até meia volta ou mais); toque no meio só empurra
+      const ta = ((mx - a.x)*(-iy) - (my - a.y)*(-ix))*.0028, tb = ((mx - b.x)*iy - (my - b.y)*ix)*.0028;
+      a.spinV = Math.max(-9, Math.min(9, (a.spinV || 0) + ta*6));
+      b.spinV = Math.max(-9, Math.min(9, (b.spinV || 0) + tb*6));
       const imp = -rv;
       if (imp > 70){
         for (let k = 0; k < Math.min(10, imp/25); k++) parts.push({x:mx, y:my, h:(a.gh || 0) + 9, vx:(Math.random()-.5)*220, vy:(Math.random()-.5)*220, vh:70, life:.25, max:.25, c:'#ffe066', r:2, a:1});
@@ -1380,7 +1432,7 @@ function runHost(){
     const cars = [...players.values()].filter(c => !c.out);
     if (phase === 'count' || phase === 'race' || phase === 'round'){
       if (racing) raceT += dt;
-      for (const c of cars){ if (c.falling != null) fallTick(c, dt); else if (c.carry) carryTick(c, dt); else moveCar(c, dt, racing); if (!c.carry) c.fly = c.ovni > 0 ? Math.min(70, (c.fly || 0) + 160*dt) : Math.max(0, (c.fly || 0) - 160*dt); }
+      for (const c of cars){ if (c.falling != null) fallTick(c, dt); else if (c.carry) carryTick(c, dt); else moveCar(c, dt, racing); if (!c.carry) c.fly = c.ovni > 0 ? Math.min(95, (c.fly || 0) + 160*dt) : Math.max(0, (c.fly || 0) - 160*dt); }
       collide(cars);
     }
     if (racing){
@@ -1417,15 +1469,15 @@ function runHost(){
         let tg = null, bd = 260;
         for (const q of cars) if (q !== c && !(q.ovni > 0)){ const d = Math.hypot(q.x - c.x, q.y - c.y); if (d < bd){ bd = d; tg = q; } }
         const ax = tg ? c.x + (tg.x - c.x)*.6 : c.x + Math.cos(c.h)*30, ay = tg ? c.y + (tg.y - c.y)*.6 : c.y + Math.sin(c.h)*30;
-        drops.push({x:c.x, y:c.y, tx:ax, ty:ay, h:(c.gh || 0) + 62, t:0, o:c, gh:c.gh || 0, idx:c.idx});
+        drops.push({x:c.x, y:c.y, tx:ax, ty:ay, h:(c.gh || 0) + 90, t:0, o:c, gh:c.gh || 0, idx:c.idx});
         beep(500 + Math.random()*200, .06, 'sine', .04);
       }
       for (let i = drops.length-1; i >= 0; i--){
         const q = drops[i]; q.t += dt;
-        const u = Math.min(1, q.t/.45); q.cx = q.x + (q.tx - q.x)*u; q.cy = q.y + (q.ty - q.y)*u; q.ch = q.gh + 62*(1 - u*u);
+        const u = Math.min(1, q.t/.6); q.cx = q.x + (q.tx - q.x)*u; q.cy = q.y + (q.ty - q.y)*u; q.ch = q.gh + 90*(1 - u*u);
         if (u >= 1){
           const rn = nearest(track, q.tx, q.ty, q.idx);
-          puddles.push({x:q.tx, y:q.ty, r:30, life:9, gh:heightAt(track, rn.i, rn.s)});
+          puddles.push({x:q.tx, y:q.ty, r:38, life:13, gh:heightAt(track, rn.i, rn.s)});
           for (const c of cars) if (c !== q.o && Math.hypot(c.x - q.tx, c.y - q.ty) < 26){ c.slime = Math.max(c.slime || 0, 1.8); c.spinV = (c.spinV || 0) + (Math.random() < .5 ? -1 : 1)*.8; }
           for (let k = 0; k < 6; k++) parts.push({x:q.tx, y:q.ty, h:q.gh + 4, vx:(Math.random()-.5)*120, vy:(Math.random()-.5)*120, vh:60, life:.4, max:.4, c:'#f7f7f2', r:4, a:.9});
           drops.splice(i, 1);
@@ -1434,9 +1486,10 @@ function runHost(){
       for (let i = puddles.length-1; i >= 0; i--){
         const q = puddles[i]; q.life -= dt;
         if (q.life <= 0){ puddles.splice(i, 1); continue; }
-        for (const c of cars) if (!(c.ovni > 0) && !c.carry && (c.z || 0) < 6 && Math.abs((c.gh || 0) - q.gh) < 12 && Math.hypot(c.x - q.x, c.y - q.y) < q.r){ c.slime = Math.max(c.slime || 0, .7); if (Math.random() < .3) parts.push({x:c.x, y:c.y, h:q.gh + 3, vx:(Math.random()-.5)*60, vy:(Math.random()-.5)*60, vh:30, life:.3, max:.3, c:'#f7f7f2', r:3, a:.8}); }
+        for (const c of cars) if (!(c.ovni > 0) && !c.carry && (c.z || 0) < 6 && Math.abs((c.gh || 0) - q.gh) < 12 && Math.hypot(c.x - q.x, c.y - q.y) < q.r){ c.slime = Math.max(c.slime || 0, 1.4); c.vx *= .985; c.vy *= .985; if (Math.random() < .3) parts.push({x:c.x, y:c.y, h:q.gh + 3, vx:(Math.random()-.5)*60, vy:(Math.random()-.5)*60, vh:30, life:.3, max:.3, c:'#f7f7f2', r:3, a:.8}); }
       }
       if (puddles.length > 60) puddles.splice(0, puddles.length - 60);
+      dinoTick(dt, cars);
       roundT += dt;
       for (const c of cars) if (c.dist >= laps*track.total){ endGame(c); break; }
       if (R3 && phase === 'race') eliminations(dt, cars);
@@ -1511,6 +1564,8 @@ function runHost(){
       g.restore(); g.textBaseline = 'alphabetic';
     }
     for (const q of puddles){ g.fillStyle = 'rgba(247,247,242,.85)'; circle(g, q.x, q.y, q.r); }
+    for (const q of brown){ g.fillStyle = 'rgba(107,63,29,.9)'; circle(g, q.x, q.y, q.r); }
+    for (const d of dinos){ g.fillStyle = '#4f8a3a'; circle(g, d.x, d.y, 22); }
     for (const q of drops){ g.fillStyle = '#ffffff'; circle(g, q.cx || q.x, q.cy || q.y, 5); }
     for (const m of mines){
       g.fillStyle = '#1c1c1c'; circle(g, m.x, m.y, 9);
@@ -1549,7 +1604,7 @@ function runHost(){
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     const scene = new T.Scene();
     scene.background = new T.Color('#2b6327');
-    const cam = new T.PerspectiveCamera(34, 1, 20, 12000);
+    const cam = new T.PerspectiveCamera(34, 1, 20, 26000);
     const hemi = new T.HemisphereLight(0xeef6ff, 0x2c5a26, .5); scene.add(hemi);
     const sun = new T.DirectionalLight(0xfff0d8, .72);
     sun.castShadow = true;
@@ -1639,7 +1694,7 @@ function runHost(){
       points, pmat, pPos, pCol, pSize, pAlpha, PMAX, fragMesh, dummy:new T.Object3D(),
       sk:{pos:skPos, geo:skG, i:0, n:0, max:SKQ, dirty:false},
       cars:new Map(), boxes:[], mines:[], rockets:[], booms:[], tmp:new T.Color(), v:new T.Vector3(),
-      el:58*Math.PI/180, elRace:38*Math.PI/180, yaw:-Math.PI/2, cel:58*Math.PI/180, dMin:520, dMax:1250, over:{x:WW/2, z:WH/2, d:3000}, cx:WW/2, cz:WH/2, cd:3000, snap:true};
+      el:58*Math.PI/180, elRace:38*Math.PI/180, yaw:-Math.PI/2, cel:58*Math.PI/180, dMin:520, dMax:1250, over:{x:WW/2, z:WH/2, d:3000*SC}, cx:WW/2, cz:WH/2, cd:3000, snap:true};
   }
   function skidQuad(ax, ay, bx, by, gy){
     const dx = bx-ax, dy = by-ay, L = Math.hypot(dx, dy);
@@ -2022,8 +2077,10 @@ function runHost(){
     }
     const leaf = [M('#2f7d36'), M('#24692c'), M('#3b8f3a')], trunk = M('#6b4a2b');
     const RV2 = RV + 8;
+    const before = trackGroup.children.length;
     if (tr.theme === 'alegre') buildAlegre({T, M, own, add, off, clear, rnd, d3, RV:RV2, H, P, N, nrm, ang, tr, leaf, trunk});
     else if (foz) buildFoz({T, M, own, add, off, clear, rnd, d3, RV:RV2, H, P, N, nrm, ang, tr, leaf, trunk});
+    if (tr.theme === 'alegre' || foz) stretchLandmarks(before);
     else buildCircuit({T, M, own, add, off, clear, rnd, d3, RV:RV2, H, P, N, isCurve, curv, ang, tr, leaf, trunk});
     if (STY === 1) toonify(trackGroup, .045, 2600);
   }
@@ -2134,10 +2191,10 @@ function runHost(){
       } else { const cone = new T.Mesh(coneG, leaf[k % 3]); cone.scale.setScalar(r); cone.position.y = r*2; cone.castShadow = true; t.add(cone); }
       t.position.set(x, 0, z); t.rotation.y = rnd()*6; trackGroup.add(t);
     };
-    const TMAX = {city:0, mount:35, farm:45}[tr.theme] ?? 150;
+    const TMAX = {city:0, mount:70, farm:90}[tr.theme] ?? 300;
     themeScenery({T, M, own, add, rnd, d3, RV, tr, stands});
     let trees = 0;
-    for (let k = 0; k < 1200 && trees < TMAX; k++){
+    for (let k = 0; k < 4000 && trees < TMAX; k++){
       const x = 40 + rnd()*(WW-80), z = 40 + rnd()*(WH-80), r = 13 + rnd()*16;
       if (nearest(tr, x, z, -1).d < RV + 22 + r || R3.inWater(x, z, r + 10)) continue;
       if (stands.some(q => Math.hypot(q[0]-x, q[1]-z) < 210)) continue;
@@ -2220,7 +2277,7 @@ function runHost(){
     const th = tr.theme, free = (x, z, r) => nearest(tr, x, z, -1).d > RV + 26 + r && !R3.inWater(x, z, r + 10) && !stands.some(q => Math.hypot(q[0]-x, q[1]-z) < 200 + r);
     if (th === 'city'){
       const spots = [];
-      for (let k = 0; k < 5000 && spots.length < 300; k++){
+      for (let k = 0; k < 12000 && spots.length < 750; k++){
         const x = -700 + rnd()*(WW + 1400), z = -600 + rnd()*(WH + 1200), sz = 70 + rnd()*90;
         if (!free(x, z, sz*.72) || spots.some(q => Math.hypot(q[0]-x, q[1]-z) < (q[2] + sz)*.58)) continue;
         spots.push([x, z, sz]);
@@ -2239,35 +2296,35 @@ function runHost(){
       body.castShadow = body.receiveShadow = true; top.castShadow = true; add(body); add(top);
     } else if (th === 'mount'){
       const rockM = STY >= 2 ? (() => { const ns = noiseSet('rock', 256, 6, NPAL.rock, 9, [.7, 1]); return own(new T.MeshStandardMaterial({map:ns.map, normalMap:ns.nrm, normalScale:new T.Vector2(2, 2), roughnessMap:ns.rgh, flatShading:false})); })() : M('#8a8378');
-      const n0 = 260, rocks = new T.InstancedMesh(own(new T.IcosahedronGeometry(1, STY ? 2 : 0)), rockM, n0), cols = ['#8a8378','#77705f','#9b9488','#6d665a'].map(c => new T.Color(c));
+      const n0 = 650, rocks = new T.InstancedMesh(own(new T.IcosahedronGeometry(1, STY ? 2 : 0)), rockM, n0), cols = ['#8a8378','#77705f','#9b9488','#6d665a'].map(c => new T.Color(c));
       let n = 0;
-      for (let k = 0; k < 4000 && n < n0; k++){
+      for (let k = 0; k < 9000 && n < n0; k++){
         const x = -800 + rnd()*(WW + 1600), z = -700 + rnd()*(WH + 1400), r = 18 + rnd()*rnd()*120;
         if (!free(x, z, r)) continue;
         d3.position.set(x, r*.25, z); d3.rotation.set(rnd(), rnd()*6, rnd()); d3.scale.set(r, r*(.5 + rnd()*.6), r*(.7 + rnd()*.5)); d3.updateMatrix(); rocks.setMatrixAt(n, d3.matrix); rocks.setColorAt(n, cols[n % 4]); n++;
       }
       rocks.count = n; rocks.castShadow = rocks.receiveShadow = true; add(rocks);
       // picos com neve à volta
-      for (const [x, z, r, h] of [[-500, 300, 520, 900], [-450, 1500, 480, 760], [WW + 500, 400, 560, 980], [WW + 520, 1450, 500, 820], [900, -600, 600, 900], [2300, -620, 640, 1000], [1600, WH + 650, 620, 860]]){
+      for (const [x, z, r, h] of [[-500, 300, 520, 900], [-450, 1500, 480, 760], [3700, 400, 560, 980], [3720, 1450, 500, 820], [900, -600, 600, 900], [2300, -620, 640, 1000], [1600, 2450, 620, 860]].map(([x, z, r, h]) => [x*SC, z*SC, r*1.6, h*1.5])){
         const m = add(new T.Mesh(own(new T.ConeGeometry(r, h, STY >= 2 ? 24 : 9, STY >= 2 ? 6 : 1)), STY >= 2 ? rockM : M('#6f675b')), true); m.position.set(x, h/2 - 20, z);
         const cap = add(new T.Mesh(own(new T.ConeGeometry(r*.34, h*.34, 9)), M('#f4f6f8')), true); cap.position.set(x, h - h*.17 - 18, z);
       }
     } else if (th === 'farm'){
       // milheirais: canteiros de pés de milho alinhados
       const stalks = [], fields = [];
-      for (let k = 0; k < 900 && fields.length < 9; k++){
+      for (let k = 0; k < 2500 && fields.length < 22; k++){
         const x = 100 + rnd()*(WW - 200), z = 100 + rnd()*(WH - 200), w = 220 + rnd()*260, d = 160 + rnd()*200;
         const ok = [[0, 0], [-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]].every(([u, v]) => free(x + u*w, z + v*d, 20));
         if (!ok || fields.some(f => Math.abs(f[0] - x) < (f[2] + w)/2 + 30 && Math.abs(f[1] - z) < (f[3] + d)/2 + 30)) continue;
         fields.push([x, z, w, d]);
         for (let u = -w/2; u < w/2; u += 16) for (let v = -d/2; v < d/2; v += 14) stalks.push([x + u + rnd()*4, z + v + rnd()*4, 20 + rnd()*8]);
       }
-      const N0 = Math.min(stalks.length, 5000), corn = new T.InstancedMesh(own(new T.CylinderGeometry(1.6, 2.4, 1, 5)), M('#c9b23c'), N0), cc = ['#c9b23c','#b7a332','#8fae3a','#d4c04a'].map(c => new T.Color(c));
+      const N0 = Math.min(stalks.length, 11000), corn = new T.InstancedMesh(own(new T.CylinderGeometry(1.6, 2.4, 1, 5)), M('#c9b23c'), N0), cc = ['#c9b23c','#b7a332','#8fae3a','#d4c04a'].map(c => new T.Color(c));
       for (let n = 0; n < N0; n++){ const [x, z, h] = stalks[n]; d3.position.set(x, h/2, z); d3.rotation.set((rnd()-.5)*.2, rnd()*6, (rnd()-.5)*.2); d3.scale.set(1, h, 1); d3.updateMatrix(); corn.setMatrixAt(n, d3.matrix); corn.setColorAt(n, cc[n % 4]); }
       corn.castShadow = true; add(corn);
       // fardos de palha e celeiro
-      const bales = new T.InstancedMesh(own(new T.CylinderGeometry(11, 11, 16, 14)), M('#e0c068'), 60); let nb = 0;
-      for (let k = 0; k < 2000 && nb < 60; k++){ const x = rnd()*WW, z = rnd()*WH; if (!free(x, z, 14) || fields.some(f => Math.abs(f[0]-x) < f[2]/2 + 16 && Math.abs(f[1]-z) < f[3]/2 + 16)) continue; d3.position.set(x, 11, z); d3.rotation.set(0, rnd()*6, Math.PI/2); d3.scale.set(1, 1, 1); d3.updateMatrix(); bales.setMatrixAt(nb++, d3.matrix); }
+      const bales = new T.InstancedMesh(own(new T.CylinderGeometry(11, 11, 16, 14)), M('#e0c068'), 140); let nb = 0;
+      for (let k = 0; k < 5000 && nb < 140; k++){ const x = rnd()*WW, z = rnd()*WH; if (!free(x, z, 14) || fields.some(f => Math.abs(f[0]-x) < f[2]/2 + 16 && Math.abs(f[1]-z) < f[3]/2 + 16)) continue; d3.position.set(x, 11, z); d3.rotation.set(0, rnd()*6, Math.PI/2); d3.scale.set(1, 1, 1); d3.updateMatrix(); bales.setMatrixAt(nb++, d3.matrix); }
       bales.count = nb; bales.castShadow = true; add(bales);
       for (let k = 0; k < 400; k++){
         const x = 200 + rnd()*(WW - 400), z = 200 + rnd()*(WH - 400);
@@ -2283,8 +2340,28 @@ function runHost(){
       }
     }
   }
+  // estica as posições dos objetos feitos no mapa desenhado; áreas planas grandes e muros compridos também esticam, edifícios não
+  function stretchLandmarks(from){
+    const T = R3.T, kids = R3.trackGroup.children.slice(from), m4 = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), sv = new T.Vector3(), bb = new T.Vector3();
+    for (const o of kids){
+      if (o.userData.world) continue;
+      o.position.x *= SC; o.position.z *= SC;
+      if (o.isInstancedMesh){
+        for (let i = 0; i < o.count; i++){ o.getMatrixAt(i, m4); m4.decompose(p, q, sv); p.x *= SC; p.z *= SC; m4.compose(p, q, sv); o.setMatrixAt(i, m4); }
+        o.instanceMatrix.needsUpdate = true; continue;
+      }
+      if (o.isMesh && o.geometry){
+        o.geometry.computeBoundingBox(); o.geometry.boundingBox.getSize(bb);
+        const flat = Math.abs(o.rotation.x + Math.PI/2) < .01;
+        if (flat){ if (Math.max(bb.x*o.scale.x, bb.y*o.scale.y) > 300){ o.scale.x *= SC; o.scale.y *= SC; } }
+        else { if (bb.x*o.scale.x > 500) o.scale.x *= SC; if (bb.z*o.scale.z > 500) o.scale.z *= SC; }
+      }
+    }
+  }
   /* ---------- Passeio Alegre ---------- */
   function buildAlegre({T, M, own, add, off, rnd, d3, RV, tr, leaf, trunk, P, N}){
+    const WW = 3200, WH = 1800, RVw = RV; RV = RV/SC;
+    const nearest = (t, x, z, h) => { const r = nearestW(t, x*SC, z*SC, h); return {d:r.d/SC, i:r.i, s:r.s/SC, px:r.px/SC, py:r.py/SC}; };
     const trackGroup = R3.trackGroup, HW = tr.hw, HG = tr.hgt;
     const box = (w, h, d, mat, x, y, z, ry) => { const m = new T.Mesh(own(new T.BoxGeometry(w, h, d)), mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = m.receiveShadow = true; trackGroup.add(m); return m; };
     const flat = (geo, mat, x, z, y) => { const m = new T.Mesh(own(geo), mat); m.rotation.x = -Math.PI/2; m.position.set(x, y || .25, z); m.receiveShadow = true; trackGroup.add(m); return m; };
@@ -2309,8 +2386,9 @@ function runHost(){
     // palmeiras dos dois lados da estrada
     for (let i = 0; i < N; i += 6) for (const sd of [-1, 1]){
       const p = off(i, (HW[i] + 78)*sd);
-      if (nearest(tr, p[0], p[1], -1).d < HW[i] + 60) continue;
-      palm(p[0], p[1], 46 + rnd()*14, 0);
+      if (nearestW(tr, p[0], p[1], -1).d < HW[i] + 60) continue;
+      const k0 = trackGroup.children.length; palm(p[0], p[1], 46 + rnd()*14, 0);
+      for (let k = k0; k < trackGroup.children.length; k++) trackGroup.children[k].userData.world = true;
     }
     // obeliscos de Nasoni
     for (const x of [880, 2360]){
@@ -2371,13 +2449,13 @@ function runHost(){
     // casario da Foz à volta
     const houseCols = (STY === 1 ? ['#ff8fa3','#ffd166','#7ae582','#73c2fb','#f4a261','#c77dff','#ffffff','#ffe5ec'] : ['#f3efe6','#f2d7a7','#e7b9a3','#cfe0e8','#f6e3b4','#ffffff','#e9d4d0']).map(c => new T.Color(c));
     const spots = [];
-    for (let k = 0; k < 2400 && spots.length < 260; k++){
+    for (let k = 0; k < 9000 && spots.length < 1100; k++){
       const x = -600 + rnd()*(WW + 1200), z = -600 + rnd()*(WH + 400);
       if (x < 80 || z > 1640) continue;
       if (x > 760 && x < 2480 && z > 470 && z < 1250) continue;
       if (Math.hypot(x - 180, z - 1560) < 170) continue;
       const sz = 38 + rnd()*30, nr = nearest(tr, x, z, -1);
-      if (nr.d < RV + 40 + sz*.7 || spots.some(q => Math.hypot(q[0]-x, q[1]-z) < (q[2] + sz)*.6) || Math.abs(z - 150) < 60 && x > 1100 && x < 2100) continue;
+      if (nr.d < RV + (40 + sz*.7)/SC || spots.some(q => Math.hypot(q[0]-x, q[1]-z) < (q[2] + sz)*.6/SC) || Math.abs(z - 150) < 60 && x > 1100 && x < 2100) continue;
       spots.push([x, z, sz, Math.atan2(nr.py - z, nr.px - x)]);
     }
     const bodies = new T.InstancedMesh(own(new T.BoxGeometry(1, 1, 1)), facade('#ffffff', '#55606b', 3, 2), spots.length);
@@ -2392,6 +2470,8 @@ function runHost(){
   }
   /* ---------- Foz do Porto: marcos reais em low-poly ---------- */
   function buildFoz({T, M, own, add, rnd, d3, RV, tr, leaf, trunk}){
+    const WW = 3200, WH = 1800, RVw = RV; RV = RV/SC;
+    const nearest = (t, x, z, h) => { const r = nearestW(t, x*SC, z*SC, h); return {d:r.d/SC, i:r.i, s:r.s/SC, px:r.px/SC, py:r.py/SC}; };
     const trackGroup = R3.trackGroup;
     const busy = [];                 // zonas reservadas aos marcos
     const reserve = (x, z, r) => busy.push([x, z, r]);
@@ -2558,12 +2638,12 @@ function runHost(){
     // ---- Casario da Foz ----
     const houseCols = (STY === 1 ? ['#ff8fa3','#ffd166','#7ae582','#73c2fb','#f4a261','#c77dff','#ffffff','#ffe5ec'] : ['#f3efe6','#f2d7a7','#e7b9a3','#cfe0e8','#f6e3b4','#ffffff','#e9d4d0','#d9e4c8']).map(c => new T.Color(c));
     const spots = [];
-    for (let k = 0; k < 2600 && spots.length < 340; k++){
+    for (let k = 0; k < 9000 && spots.length < 1100; k++){
       const x = -700 + rnd()*(WW + 1400), z = -600 + rnd()*(WH + 600);
       if (x < 60 || z > 1760) continue;
       const s = 38 + rnd()*30;
       const nr = nearest(tr, x, z, -1);
-      if (nr.d < RV + 14 + s*.7 || !free(x, z, s*.8) || spots.some(q => Math.hypot(q[0]-x, q[1]-z) < (q[2] + s)*.6)) continue;
+      if (nr.d < RV + (14 + s*.7)/SC || !free(x, z, s*.8/SC) || spots.some(q => Math.hypot(q[0]-x, q[1]-z) < (q[2] + s)*.6/SC)) continue;
       spots.push([x, z, s, Math.atan2(nr.py - z, nr.px - x)]);
     }
     const hm = facade('#ffffff', '#55606b', 3, 2);
@@ -3053,7 +3133,7 @@ function runHost(){
     const sz = GFX >= 2 ? 4096 : 2048;
     if (sun.shadow.mapSize.x !== sz){ sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
     renderer.toneMapping = T.NoToneMapping;
-    scene.fog = STY === 2 ? new T.FogExp2(0xe6d3b4, GFX >= 2 ? .00052 : .00036) : GFX >= 2 || STY === 3 || CAM === 0 ? new T.Fog(LIT.fog, CAM === 0 ? 1500 : 1200, CAM === 0 ? 4200 : 3600) : null;
+    R3.fogKeep = scene.fog = STY === 2 ? new T.FogExp2(0xe6d3b4, GFX >= 2 ? .00052 : .00036) : GFX >= 2 || STY === 3 || CAM === 0 ? new T.Fog(LIT.fog, CAM === 0 ? 1500 : 1200, CAM === 0 ? 4200 : 3600) : null;
     if (STY === 2){ R3.sky.material.uniforms.hor.value.set('#ead6b6'); }
     for (const m of R3.cars.values()) R3.dyn.remove(m.g);
     R3.cars.clear();
@@ -3063,6 +3143,26 @@ function runHost(){
     resize();
     for (const k in PHYS){ PHYS[k].dispose(); delete PHYS[k]; }
     THUMBS = carThumbs(); renderLobby();
+  }
+  function makeDino(){
+    // tiranossauro low-poly
+    const {T, M} = R3, g = new T.Group(), skin = M('#4f8a3a', {roughness:.7}), belly = M('#c7c98a', {roughness:.8}), dark = M('#2e5a25');
+    const part = (geo, mat, x, y, z, parent) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; (parent || g).add(m); return m; };
+    const body = part(new T.SphereGeometry(9, 12, 10), skin, 0, 22, 0); body.scale.set(1.5, 1, .9);
+    part(new T.SphereGeometry(7, 10, 8), belly, 2, 19, 0).scale.set(1.3, .9, .85);
+    const neck = part(new T.CylinderGeometry(4.5, 6, 10, 8), skin, 11, 29, 0); neck.rotation.z = -.7;
+    const head = new T.Group(); head.position.set(17, 34, 0); g.add(head);
+    part(new T.BoxGeometry(14, 7, 8), skin, 4, 1, 0, head);
+    const jaw = new T.Group(); jaw.position.set(-1, -2, 0); head.add(jaw); part(new T.BoxGeometry(12, 3, 7), belly, 5, -1.5, 0, jaw);
+    for (const z of [-3, 3]){ part(new T.SphereGeometry(1.3, 8, 6), M('#ffffff'), 5, 3.5, z, head); part(new T.SphereGeometry(.7, 6, 5), M('#111111'), 5.8, 3.6, z*1.08, head); }
+    for (let k = 0; k < 4; k++) part(new T.ConeGeometry(.6, 1.6, 4), M('#ffffff'), 2 + k*2.4, -2.4, 3.4, head).rotation.x = Math.PI;
+    const tail = new T.Group(); tail.position.set(-11, 22, 0); g.add(tail);
+    const tl = part(new T.ConeGeometry(6, 26, 8), skin, -12, -2, 0, tail); tl.rotation.z = Math.PI/2 + .15;
+    const legs = [-5, 5].map(z => { const pv = new T.Group(); pv.position.set(0, 18, z); g.add(pv); part(new T.BoxGeometry(6, 16, 5), skin, 0, -7, 0, pv); part(new T.BoxGeometry(8, 2.5, 6), dark, 2, -15, 0, pv); return pv; });
+    for (const z of [-5, 5]){ const a = part(new T.BoxGeometry(5, 1.6, 1.6), skin, 10, 22, z); a.rotation.z = -.6; }
+    for (let k = 0; k < 6; k++) part(new T.ConeGeometry(1.4, 3.5, 4), dark, 6 - k*3.4, 31.5 - Math.abs(k - 1.5)*.6, 0);
+    g.userData = {legs, tail, jaw};
+    R3.dyn.add(g); return g;
   }
   function makeUfo(){
     const {T, M} = R3, g = new T.Group();
@@ -3105,6 +3205,7 @@ function runHost(){
   }
   function render3D(dt){
     animWater();
+    { const want = phase === 'lobby' || phase === 'menu' || phase === 'podium' ? null : R3.fogKeep || null; if (R3.scene.fog !== want) R3.scene.fog = want; }
     const {T, M, geo} = R3, show = phase !== 'lobby' && phase !== 'menu' && phase !== 'podium';
     if (phase === 'podium') podiumCam(dt); else camFollow(dt);
     // carros
@@ -3180,7 +3281,8 @@ function runHost(){
         g.fillStyle = 'rgba(255,255,255,1)'; for (const [x, y, r] of blobs.slice(0, 8)){ g.beginPath(); g.ellipse(x - r*.35, y - r*.4, r*.22, r*.12, -.6, 0, 6.283); g.fill(); }
         const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
       });
-      R3.gooMats = R3.gooTex.map(t => new T.MeshStandardMaterial({map:t, transparent:true, alphaTest:.05, roughness:.06, metalness:.05, envMap:R3.env, envMapIntensity:1.1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
+      const gn = noiseSet('goo', 128, 4, [[200,200,200],[255,255,255]], 9, [.02, .1]);
+      R3.gooMats = R3.gooTex.map(t => new T.MeshStandardMaterial({map:t, normalMap:gn.nrm, normalScale:new T.Vector2(1.6, 1.6), transparent:true, alphaTest:.05, roughness:.03, metalness:.08, envMap:R3.env, envMapIntensity:1.6, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
     }
     pool(R3.puds, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), R3.gooMats[0]); m.rotation.x = -Math.PI/2; m.renderOrder = 2; return m; }, show ? puddles.length : 0);
     puddles.forEach((q, i) => {
@@ -3189,6 +3291,17 @@ function runHost(){
       m.material = R3.gooMats[q.tex]; m.rotation.z = q.rot;
       m.position.set(q.x, q.gh + 1.2 + i*.02, q.y);
       const k = Math.min(1, q.life/1.5)*(.4 + .6*q.born); m.scale.set(q.r*1.25*k, q.r*1.25*k, 1);
+    });
+    // dinossauros e tinta castanha
+    if (!R3.dinos){ R3.dinos = []; R3.browns = []; }
+    if (!R3.brownMats) R3.brownMats = R3.gooTex.map(t => new T.MeshStandardMaterial({map:t, color:0x6b3f1d, transparent:true, alphaTest:.05, roughness:.12, metalness:.05, envMap:R3.env, envMapIntensity:.7, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
+    pool(R3.browns, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), R3.brownMats[0]); m.rotation.x = -Math.PI/2; m.renderOrder = 2; return m; }, show ? brown.length : 0);
+    brown.forEach((q, i) => { const m = R3.browns[i]; if (q.tex == null){ q.tex = Math.random()*4 | 0; q.rot = Math.random()*6.283; } q.born = Math.min(1, (q.born || 0) + dt*4); m.material = R3.brownMats[q.tex]; m.rotation.z = q.rot; m.position.set(q.x, q.gh + 1.3 + i*.02, q.y); const k = Math.min(1, q.life/1.5)*(.4 + .6*q.born); m.scale.set(q.r*1.3*k, q.r*1.3*k, 1); });
+    pool(R3.dinos, makeDino, show ? dinos.length : 0);
+    dinos.forEach((d, i) => {
+      const g = R3.dinos[i], u = g.userData, st = Math.sin(d.t*7);
+      g.position.set(d.x, d.gh + Math.abs(st)*2.5, d.y); g.rotation.y = -d.h; g.scale.setScalar(2.1*Math.min(1, d.life*1.2, d.t*2));
+      u.legs[0].rotation.z = st*.55; u.legs[1].rotation.z = -st*.55; u.tail.rotation.y = Math.sin(d.t*3.5)*.25; u.jaw.rotation.z = -.15 - Math.max(0, Math.sin(d.t*1.7))*.35;
     });
     // minas com luz intermitente
     const blink = Math.sin(time*10) > 0;
@@ -3288,7 +3401,7 @@ function runHost(){
     }
     requestAnimationFrame(frame);
   }
-  window.__tc = {kill:(c, w) => kill(c, w), endGame:c => endGame(c), next:() => nextFromStand(), get cupI(){ return cupI; }, players, get R3(){ return R3; }, setCam:(x, z, d) => { if (R3){ R3.over = {x, z, d}; R3.snap = true; } }, get phase(){ return phase; }, startRace, addPlayer, renderLobby, update, draw, give:(c, w) => { c.weapon = w; useWeapon(c); }, built, get drops(){ return drops; }, get puddles(){ return puddles; }, get track(){ return track; }};
+  window.__tc = {kill:(c, w) => kill(c, w), endGame:c => endGame(c), next:() => nextFromStand(), get cupI(){ return cupI; }, players, get R3(){ return R3; }, setCam:(x, z, d) => { if (R3){ R3.over = {x, z, d}; R3.snap = true; } }, get phase(){ return phase; }, startRace, addPlayer, renderLobby, update, draw, give:(c, w) => { c.weapon = w; useWeapon(c); }, built, get drops(){ return drops; }, get puddles(){ return puddles; }, get dinos(){ return dinos; }, get brown(){ return brown; }, spawnDino:() => { dinoT = 0; }, get track(){ return track; }};
   if (R3 && (GFX !== 1 || STY !== 0)){ applyGfx(); } else { resize(); if (R3) buildTrack3D(); THUMBS = carThumbs(); }
   renderLobby(); renderMenu(); openPeer(); loadModels();
   requestAnimationFrame(frame);
