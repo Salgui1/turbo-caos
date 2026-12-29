@@ -60,7 +60,7 @@ body.is-host{overflow:hidden}
   <canvas id="cv"></canvas>
   <section id="menu" class="layer menu">
     <div class="mwrap">
-      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 29 · 10 carros</div>
+      <h1 class="logo">Turbo Caos</h1><div style="opacity:.45;font-size:12px;margin-top:-6px">versão 30 · 10 carros</div>
       <p class="tag">Corridas, saltos e explosões para até 8 amigos</p>
       <ul id="mlist"></ul>
       <p class="small mhelp">↑ ↓ escolher · ← → mudar · Enter confirmar. Também dá com o telemóvel de quem entrou primeiro: ◀ ▶ escolhe, o botão do meio confirma.</p>
@@ -938,7 +938,7 @@ function runHost(){
     list.forEach((p, k) => {
       const row = Math.floor(k/3), back = 55 + row*50, s = s0 - back;
       const pt = pointAt(track, s), w = track.hw[pt.i], off = [-.55, 0, .55][k % 3]*w;
-      Object.assign(p, {x:pt.x - Math.sin(pt.a)*off, y:pt.y + Math.cos(pt.a)*off, h:pt.a, vx:0, vy:0, stun:0, boost:0, cola:0, carry:null, ovni:0, fly:0, slime:0, spinV:0, pit:null, pitCd:0, falling:null, drop:0,
+      Object.assign(p, {x:pt.x - Math.sin(pt.a)*off, y:pt.y + Math.cos(pt.a)*off, h:pt.a, vx:0, vy:0, stun:0, boost:0, cola:0, carry:null, ovni:0, fly:0, slime:0, spinV:0, pit:null, pitCd:0, shove:0, falling:null, drop:0,
         weapon:null, fire:false, out:false, outAt:0, z:0, vz:0, gh:heightAt(track, pt.i, ((s % track.total) + track.total) % track.total), Y:null, vY:0, air:false, pitch:0, roll:0, pr:0, rr:0, prs:0, yr:0, wob:0, offT:0, sk:null,
         dist:dist0 - back, lastS:((s % track.total) + track.total) % track.total, idx:pt.i, finished:null});
     });
@@ -1273,7 +1273,7 @@ function runHost(){
     } else if (racing && !air){
       const inp = c.input|0, both = (inp & 3) === 3;
       rev = both || !!(inp & 8);
-      const steer = both || c.pit ? 0 : (inp & 2 ? 1 : 0) - (inp & 1 ? 1 : 0);
+      const steer = both || (c.pit && c.pit.big) ? 0 : (inp & 2 ? 1 : 0) - (inp & 1 ? 1 : 0);
       const grip = c.slime > 0 ? .55 : c.wob > 0 ? .7 : 1;                      // depois de uma má aterragem a direção fica mole
       c.h += steer * (c.pitCd > 1.8 ? 4.2 : 2.9) * grip * dt * Math.min(1, Math.max(c.pitCd > 1.8 ? 60 : 0, Math.abs(vF))/90) * (vF < 0 ? -1 : 1);
       if (rev) vF -= (vF > 20 ? 800 : 300)*dt; else vF += 400*dt;
@@ -1295,6 +1295,7 @@ function runHost(){
     if (c.ovni > 0){ c.ovni -= dt; max *= 1.1; }
     if (c.slime > 0){ c.slime -= dt; max *= .45; }
     if (c.pitCd > 0) c.pitCd -= dt;
+    if (c.shove > 0) c.shove -= dt;
     if (c.pit){
       const st = Math.min(c.pit.left, Math.max(2, Math.min(7, c.pit.left*4))*dt);
       c.h += c.pit.dir*st; c.pit.left -= st; if (c.pit.left < .03) c.pit = null;
@@ -1303,7 +1304,7 @@ function runHost(){
     if (!air) vF -= vF*(onRoad ? .6 : .9)*dt;
     if (vF > max) vF -= (vF-max)*Math.min(1, 10*dt);
     if (vF < -130) vF = -130;
-    if (!air) vL -= vL*Math.min(1, (c.pit ? 1.1 : c.slime > 0 ? .8 : onRoad ? (c.wob > 0 ? 3.5 : 6) : 5)*dt);
+    if (!air) vL -= vL*Math.min(1, (c.pit ? 1.1 : c.shove > 0 ? 2.4 : c.slime > 0 ? .8 : onRoad ? (c.wob > 0 ? 3.5 : 6) : 5)*dt);
     fx = Math.cos(c.h); fy = Math.sin(c.h);
     c.vx = fx*vF - fy*vL; c.vy = fy*vF + fx*vL;
     c.x += c.vx*dt; c.y += c.vy*dt;
@@ -1402,8 +1403,8 @@ function runHost(){
       } else c.sk = null;
     }
   }
-  // choques: cada carro são dois círculos (frente e traseira); ressaltam, empurram e o toque de lado faz rodar um bocado
-  // pião só com manobra a sério: a frente de quem ataca entra na traseira do outro, em ângulo e a cortar para dentro.
+  // choques: cada carro são dois círculos (frente e traseira). Um toque empurra e não roda, seja onde for.
+  // só um corte com força na traseira faz rodar, e roda conforme a força: desde uma guinada até à meia volta.
   // traseira empurrada para a direita = nariz roda para a esquerda (e vice-versa)
   function pitCheck(at, v){
     if (v.pit || v.pitCd > 0 || at.pit || phase !== 'race' || roundT < 5) return null;   // no arranque vão todos colados: só empurrões
@@ -1413,8 +1414,8 @@ function runHost(){
     const ang = Math.atan2(Math.sin(at.h - v.h), Math.cos(at.h - v.h));
     const lv = -(at.vx - v.vx)*s + (at.vy - v.vy)*c;                 // velocidade a cortar para o lado
     if (Math.sign(lv) !== -Math.sign(side) || Math.sign(ang) !== Math.sign(lv)) return null;
-    if (Math.abs(ang) < .28 || Math.abs(ang) > 1.3 || Math.abs(lv) < 65) return null;
-    return {v, dir:-Math.sign(lv), amt:Math.PI*Math.min(1, .55 + (Math.abs(lv) - 65)/90)};
+    if (Math.abs(ang) < .28 || Math.abs(ang) > 1.3 || Math.abs(lv) < 80) return null;
+    return {v, dir:-Math.sign(lv), amt:.2 + (Math.PI - .2)*Math.pow(Math.min(1, (Math.abs(lv) - 80)/70), 1.4)};
   }
   function collide(cars){
     const RC = 13, OF = 11, E = .25;
@@ -1438,14 +1439,13 @@ function runHost(){
       const mx = (best.p[0] + best.q[0])/2, my = (best.p[1] + best.q[1])/2;
       if (pit){
         const {v, dir, amt} = pit;
-        v.pit = {left:amt, dir}; v.pitCd = 3.5; v.spinV = 0;
-        beep(700, .25, 'sawtooth', .04);
-      } else {
-        // toque normal: só empurra e desvia o nariz uns graus, para o lado do empurrão
-        const na = Math.sign((mx - a.x)*(-iy) - (my - a.y)*(-ix)), nb = Math.sign((mx - b.x)*iy - (my - b.y)*ix), k = Math.min(.45, J*.0035);
-        if (!a.pit) a.spinV = Math.max(-.45, Math.min(.45, (a.spinV || 0) + na*k));
-        if (!b.pit) b.spinV = Math.max(-.45, Math.min(.45, (b.spinV || 0) + nb*k));
+        const big = amt > 1;
+        v.pit = {left:amt, dir, big}; v.pitCd = big ? 3.5 : 1; v.spinV = 0;
+        if (big) beep(700, .25, 'sawtooth', .04);
       }
+      // quem é empurrado desliza para o lado durante um instante, em vez de agarrar logo ao chão
+      const push = Math.min(.5, .15 + J/220);
+      a.shove = Math.max(a.shove || 0, push); b.shove = Math.max(b.shove || 0, push);
       const imp = -rv;
       if (imp > 70){
         for (let k = 0; k < Math.min(10, imp/25); k++) parts.push({x:mx, y:my, h:(a.gh || 0) + 9, vx:(Math.random()-.5)*220, vy:(Math.random()-.5)*220, vh:70, life:.25, max:.25, c:'#ffe066', r:2, a:1});
